@@ -33,7 +33,7 @@ public class GlobalExceptionHandler {
 
         String message = e.getBindingResult()
                 .getFieldErrors()
-                .get(0)
+                .getFirst()
                 .getDefaultMessage();
 
         return ResponseEntity.badRequest()
