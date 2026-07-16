@@ -16,7 +16,6 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.client.RestClientResponseException;
 
 @Slf4j
 @Service
@@ -97,17 +96,24 @@ public class KakaoOAuthService implements OAuthService {
                             )
                             .body(formData)
                             .retrieve()
+                            .onStatus(
+                                    HttpStatusCode::isError,
+                                    (request, responseStatus) -> {
+                                        log.warn(
+                                                "카카오 Access Token 발급 실패. status={}",
+                                                responseStatus.getStatusCode()
+                                        );
+
+                                        throw new CustomException(
+                                                ErrorCode.INVALID_SOCIAL_TOKEN
+                                        );
+                                    }
+                            )
                             .body(KakaoTokenResponse.class);
 
             if (response == null
                     || response.accessToken() == null
-
                     || response.accessToken().isBlank()) {
-                log.error(
-                        "카카오 토큰 응답이 비어 있습니다. response={}",
-                        response
-                );
-
                 throw new CustomException(
                         ErrorCode.INVALID_SOCIAL_TOKEN
                 );
@@ -115,20 +121,10 @@ public class KakaoOAuthService implements OAuthService {
 
             return response.accessToken();
 
-        } catch (RestClientResponseException exception) {
-            log.error(
-                    "카카오 Access Token 발급 실패. status={}, body={}",
-                    exception.getStatusCode(),
-                    exception.getResponseBodyAsString(),
-                    exception
-            );
-
-            throw new CustomException(
-                    ErrorCode.INVALID_SOCIAL_TOKEN
-            );
-
+        } catch (CustomException exception) {
+            throw exception;
         } catch (RestClientException exception) {
-            log.error(
+            log.warn(
                     "카카오 Access Token 요청 중 통신 오류가 발생했습니다.",
                     exception
             );
@@ -151,6 +147,19 @@ public class KakaoOAuthService implements OAuthService {
                                     "Bearer " + accessToken
                             )
                             .retrieve()
+                            .onStatus(
+                                    HttpStatusCode::isError,
+                                    (request, responseStatus) -> {
+                                        log.warn(
+                                                "카카오 사용자 정보 조회 실패. status={}",
+                                                responseStatus.getStatusCode()
+                                        );
+
+                                        throw new CustomException(
+                                                ErrorCode.INVALID_SOCIAL_TOKEN
+                                        );
+                                    }
+                            )
                             .body(KakaoUserInfoResponse.class);
 
             if (response == null
@@ -194,6 +203,11 @@ public class KakaoOAuthService implements OAuthService {
         } catch (CustomException exception) {
             throw exception;
         } catch (RestClientException exception) {
+            log.warn(
+                    "카카오 사용자 정보 요청 중 통신 오류가 발생했습니다.",
+                    exception
+            );
+
             throw new CustomException(
                     ErrorCode.INVALID_SOCIAL_TOKEN
             );
