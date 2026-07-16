@@ -4,6 +4,8 @@ import com.backend.bangbangbwa.common.response.ApiResponse;
 import com.backend.bangbangbwa.domain.user.dto.UserResponse;
 //import com.backend.bangbangbwa.domain.user.dto.UserUpdateRequest;
 import com.backend.bangbangbwa.domain.user.service.UserService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -13,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/users")
+@Tag(name = "User", description = "유저 관련 API")
 public class UserController {
 
     private final UserService userService;
@@ -21,6 +24,7 @@ public class UserController {
      * 내 정보 조회
      */
     @GetMapping("/me")
+    @Operation(summary = "내 정보 조회", description = "현재 로그인한 유저의 정보를 조회합니다")
     public ResponseEntity<ApiResponse<UserResponse>>
     getMyInfo(
             @AuthenticationPrincipal Jwt jwt
@@ -67,6 +71,7 @@ public class UserController {
      * 회원 탈퇴
      */
     @DeleteMapping("/me")
+    @Operation(summary = "회원 탈퇴", description = "현재 로그인한 유저가 탈퇴합니다.")
     public ResponseEntity<ApiResponse<Void>>
     deleteMyAccount(
             @AuthenticationPrincipal Jwt jwt
