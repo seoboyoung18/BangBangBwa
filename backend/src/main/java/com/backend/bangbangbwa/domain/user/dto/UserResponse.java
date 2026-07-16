@@ -17,15 +17,15 @@ public class UserResponse {
     private String name;
     private LocalDate birth;
     private String phone;
-    private List<OAuthAccountResponse> oauthAccounts;
+    private List<OAuthInfo> oauthAccounts;
 
     public static UserResponse of(
             User user,
             List<OAuthAccount> oauthAccounts
     ) {
-        List<OAuthAccountResponse> accountResponses =
+        List<OAuthInfo> oauthInfos =
                 oauthAccounts.stream()
-                        .map(OAuthAccountResponse::from)
+                        .map(OAuthInfo::from)
                         .toList();
 
         return new UserResponse(
@@ -34,7 +34,26 @@ public class UserResponse {
                 user.getName(),
                 user.getBirth(),
                 user.getPhone(),
-                accountResponses
+                oauthInfos
         );
+    }
+
+    @Getter
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
+    public static class OAuthInfo {
+
+        private String provider;
+        private String email;
+        private String profileImage;
+
+        public static OAuthInfo from(
+                OAuthAccount oauthAccount
+        ) {
+            return new OAuthInfo(
+                    oauthAccount.getProvider().getValue(),
+                    oauthAccount.getEmail(),
+                    oauthAccount.getProfileImage()
+            );
+        }
     }
 }
