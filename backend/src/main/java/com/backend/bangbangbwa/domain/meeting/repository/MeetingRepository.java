@@ -73,11 +73,26 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
             @Param("now") LocalDateTime now
     );
 
-    boolean existsByPropertyIdAndAgentIdAndScheduledAtAndStatusNotAndDeletedAtIsNull(
+    boolean existsByPropertyIdAndScheduledAtAndStatusNotAndDeletedAtIsNull(
             Long propertyId,
-            Long agentId,
             LocalDateTime scheduledAt,
             MeetingStatus excludedStatus
+    );
+
+    @Query("""
+            SELECT CASE WHEN COUNT(m) > 0 THEN true ELSE false END
+            FROM Meeting m
+            WHERE m.id <> :meetingId
+              AND m.propertyId = :propertyId
+              AND m.scheduledAt = :scheduledAt
+              AND m.status <> :excludedStatus
+              AND m.deletedAt IS NULL
+            """)
+    boolean existsConflictingMeeting(
+            @Param("meetingId") Long meetingId,
+            @Param("propertyId") Long propertyId,
+            @Param("scheduledAt") LocalDateTime scheduledAt,
+            @Param("excludedStatus") MeetingStatus excludedStatus
     );
 
     @EntityGraph(attributePaths = {
@@ -113,6 +128,24 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
             @Param("propertyId") Long propertyId,
             @Param("status") MeetingStatus status,
             @Param("now") LocalDateTime now,
+            Pageable pageable
+    );
+
+    @EntityGraph(attributePaths = {
+            "tenant",
+            "agent"
+    })
+    @Query("""
+            SELECT m
+            FROM Meeting m
+            WHERE m.propertyId = :propertyId
+              AND m.agent.id = :agentId
+              AND m.deletedAt IS NULL
+            ORDER BY m.scheduledAt ASC
+            """)
+    Page<Meeting> findAllByPropertyIdAndAgentId(
+            @Param("propertyId") Long propertyId,
+            @Param("agentId") Long agentId,
             Pageable pageable
     );
 

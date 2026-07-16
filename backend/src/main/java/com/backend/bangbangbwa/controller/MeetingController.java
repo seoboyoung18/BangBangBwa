@@ -1,0 +1,264 @@
+package com.backend.bangbangbwa.controller;
+
+import com.backend.bangbangbwa.common.response.ApiResponse;
+import com.backend.bangbangbwa.domain.meeting.dto.MeetingCreateRequest;
+import com.backend.bangbangbwa.domain.meeting.dto.MeetingResponse;
+import com.backend.bangbangbwa.domain.meeting.dto.MeetingScheduleUpdateRequest;
+import com.backend.bangbangbwa.domain.meeting.service.MeetingService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api")
+@Tag(name = "Meeting", description = "회의 예약 관리 API")
+public class MeetingController {
+
+    private final MeetingService meetingService;
+
+    @PostMapping("/properties/{propertyId}/meetings")
+    @Operation(summary = "회의 가능 시간 등록")
+    public ResponseEntity<ApiResponse<List<MeetingResponse>>> createMeetings(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long propertyId,
+            @Valid @RequestBody MeetingCreateRequest request
+    ) {
+        List<MeetingResponse> response =
+                meetingService.createMeetings(
+                        extractUserId(jwt),
+                        propertyId,
+                        request
+                );
+
+        return ResponseEntity.status(201)
+                .body(
+                        ApiResponse.created(
+                                "회의 가능 시간이 등록되었습니다.",
+                                response
+                        )
+                );
+    }
+
+    @GetMapping("/properties/{propertyId}/meetings/available")
+    @Operation(summary = "매물별 예약 가능 회의 조회")
+    public ResponseEntity<ApiResponse<Page<MeetingResponse>>> getAvailableMeetings(
+            @PathVariable Long propertyId,
+            Pageable pageable
+    ) {
+        Page<MeetingResponse> response =
+                meetingService.getAvailableMeetings(
+                        propertyId,
+                        pageable
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "예약 가능한 회의 목록 조회가 완료되었습니다.",
+                        response
+                )
+        );
+    }
+
+    @GetMapping("/properties/{propertyId}/meetings")
+    @Operation(summary = "공인중개사용 매물 회의 일정 조회")
+    public ResponseEntity<ApiResponse<Page<MeetingResponse>>> getPropertyMeetingsForAgent(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long propertyId,
+            Pageable pageable
+    ) {
+        Page<MeetingResponse> response =
+                meetingService.getPropertyMeetingsForAgent(
+                        extractUserId(jwt),
+                        propertyId,
+                        pageable
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "매물 회의 일정 조회가 완료되었습니다.",
+                        response
+                )
+        );
+    }
+
+    @PatchMapping("/meetings/{meetingId}/request")
+    @Operation(summary = "회의 예약 요청")
+    public ResponseEntity<ApiResponse<MeetingResponse>> requestMeeting(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long meetingId
+    ) {
+        MeetingResponse response =
+                meetingService.requestMeeting(
+                        extractUserId(jwt),
+                        meetingId
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "회의 예약을 요청했습니다.",
+                        response
+                )
+        );
+    }
+
+    @PatchMapping("/meetings/{meetingId}/confirm")
+    @Operation(summary = "회의 예약 확정")
+    public ResponseEntity<ApiResponse<MeetingResponse>> confirmMeeting(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long meetingId
+    ) {
+        MeetingResponse response =
+                meetingService.confirmMeeting(
+                        extractUserId(jwt),
+                        meetingId
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "회의 예약이 확정되었습니다.",
+                        response
+                )
+        );
+    }
+
+    @PatchMapping("/meetings/{meetingId}/reject")
+    @Operation(summary = "회의 예약 요청 거절")
+    public ResponseEntity<ApiResponse<MeetingResponse>> rejectMeeting(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long meetingId
+    ) {
+        MeetingResponse response =
+                meetingService.rejectMeeting(
+                        extractUserId(jwt),
+                        meetingId
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "회의 예약 요청을 거절했습니다.",
+                        response
+                )
+        );
+    }
+
+    @PatchMapping("/meetings/{meetingId}/withdraw")
+    @Operation(summary = "회의 예약 요청 철회")
+    public ResponseEntity<ApiResponse<MeetingResponse>> withdrawMeeting(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long meetingId
+    ) {
+        MeetingResponse response =
+                meetingService.withdrawMeeting(
+                        extractUserId(jwt),
+                        meetingId
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "회의 예약 요청을 철회했습니다.",
+                        response
+                )
+        );
+    }
+
+    @PatchMapping("/meetings/{meetingId}/schedule")
+    @Operation(summary = "확정된 회의 일정 변경")
+    public ResponseEntity<ApiResponse<MeetingResponse>> updateMeetingSchedule(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long meetingId,
+            @Valid @RequestBody MeetingScheduleUpdateRequest request
+    ) {
+        MeetingResponse response =
+                meetingService.updateMeetingSchedule(
+                        extractUserId(jwt),
+                        meetingId,
+                        request
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "회의 일정이 변경되었습니다.",
+                        response
+                )
+        );
+    }
+
+    @DeleteMapping("/meetings/{meetingId}")
+    @Operation(summary = "회의 취소")
+    public ResponseEntity<ApiResponse<Void>> cancelMeeting(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long meetingId
+    ) {
+        meetingService.cancelMeeting(
+                extractUserId(jwt),
+                meetingId
+        );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "회의가 취소되었습니다."
+                )
+        );
+    }
+
+    @GetMapping("/meetings")
+    @Operation(summary = "내 회의 목록 조회")
+    public ResponseEntity<ApiResponse<Page<MeetingResponse>>> getMeetings(
+            @AuthenticationPrincipal Jwt jwt,
+            Pageable pageable
+    ) {
+        Page<MeetingResponse> response =
+                meetingService.getMeetings(
+                        extractUserId(jwt),
+                        pageable
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "회의 목록 조회가 완료되었습니다.",
+                        response
+                )
+        );
+    }
+
+    @GetMapping("/meetings/{meetingId}")
+    @Operation(summary = "회의 상세 조회")
+    public ResponseEntity<ApiResponse<MeetingResponse>> getMeetingDetail(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long meetingId
+    ) {
+        MeetingResponse response =
+                meetingService.getMeetingDetail(
+                        extractUserId(jwt),
+                        meetingId
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "회의 상세 조회가 완료되었습니다.",
+                        response
+                )
+        );
+    }
+
+    private Long extractUserId(Jwt jwt) {
+        return Long.valueOf(jwt.getSubject());
+    }
+}

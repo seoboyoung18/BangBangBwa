@@ -58,9 +58,8 @@ public class MeetingService {
                     }
 
                     boolean duplicated = meetingRepository
-                            .existsByPropertyIdAndAgentIdAndScheduledAtAndStatusNotAndDeletedAtIsNull(
+                            .existsByPropertyIdAndScheduledAtAndStatusNotAndDeletedAtIsNull(
                                     propertyId,
-                                    agentId,
                                     scheduledAt,
                                     MeetingStatus.CANCELED
                             );
@@ -200,6 +199,20 @@ public class MeetingService {
                 MeetingStatus.CONFIRMED
         );
 
+        boolean duplicated = meetingRepository
+                .existsConflictingMeeting(
+                        meeting.getId(),
+                        meeting.getPropertyId(),
+                        request.scheduledAt(),
+                        MeetingStatus.CANCELED
+                );
+
+        if (duplicated) {
+            throw new CustomException(
+                    ErrorCode.DUPLICATE_MEETING_SLOT
+            );
+        }
+
         meeting.changeSchedule(request.scheduledAt());
 
         return MeetingResponse.from(meeting);
@@ -254,6 +267,22 @@ public class MeetingService {
         return meetingRepository
                 .findAllByParticipantId(
                         userId,
+                        pageable
+                )
+                .map(MeetingResponse::from);
+    }
+
+    public Page<MeetingResponse> getPropertyMeetingsForAgent(
+            Long agentId,
+            Long propertyId,
+            Pageable pageable
+    ) {
+        getActiveUser(agentId);
+
+        return meetingRepository
+                .findAllByPropertyIdAndAgentId(
+                        propertyId,
+                        agentId,
                         pageable
                 )
                 .map(MeetingResponse::from);
