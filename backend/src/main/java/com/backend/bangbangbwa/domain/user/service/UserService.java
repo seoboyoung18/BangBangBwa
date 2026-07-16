@@ -10,6 +10,7 @@ import com.backend.bangbangbwa.domain.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -32,10 +33,10 @@ public class UserService {
     public UserResponse getMyInfo(Long userId) {
         User user = getActiveUser(userId);
 
-        OAuthAccount oauthAccount =
-                oauthAccountService.findFirstByUserId(userId);
+        List<OAuthAccount> oauthAccounts =
+                oauthAccountService.findAllByUserId(userId);
 
-        return UserResponse.of(user, oauthAccount);
+        return UserResponse.of(user, oauthAccounts);
     }
 
     @Transactional
