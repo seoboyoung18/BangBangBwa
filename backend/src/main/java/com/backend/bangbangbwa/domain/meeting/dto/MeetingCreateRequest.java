@@ -1,23 +1,23 @@
 package com.backend.bangbangbwa.domain.meeting.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Future;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public record MeetingCreateRequest(
 
-        @NotNull(message = "매물 ID는 필수입니다.")
-        @Positive(message = "매물 ID는 양수여야 합니다.")
-        Long propertyId,
-
-        @NotNull(message = "담당 공인중개사 ID는 필수입니다.")
-        @Positive(message = "담당 공인중개사 ID는 양수여야 합니다.")
-        Long agentId,
-
-        @NotNull(message = "회의 희망 일시는 필수입니다.")
-        @Future(message = "회의 희망 일시는 현재 시간 이후여야 합니다.")
-        LocalDateTime requestedAt
+        @NotEmpty(message = "회의 가능 시간은 한 개 이상이어야 합니다.")
+        @Size(max = 100, message = "회의 가능 시간은 한 번에 최대 100개까지 등록할 수 있습니다.")
+        List<
+                @Valid
+                @NotNull(message = "회의 가능 시간은 null일 수 없습니다.")
+                @Future(message = "회의 가능 시간은 현재 시간 이후여야 합니다.")
+                LocalDateTime
+                > scheduledTimes
 ) {
 }

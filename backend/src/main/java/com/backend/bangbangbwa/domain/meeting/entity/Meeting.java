@@ -1,7 +1,19 @@
 package com.backend.bangbangbwa.domain.meeting.entity;
 
 import com.backend.bangbangbwa.domain.user.entity.User;
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -15,31 +27,26 @@ import java.time.LocalDateTime;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Meeting {
 
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "meeting_id")
     private Long id;
 
-    /*
-     * 현재 Property 엔티티가 없어서 ID만 저장합니다.
-     * 추후 Property 엔티티 구현 시 @ManyToOne으로 변경할 수 있습니다.
-     */
     @Column(name = "property_id", nullable = false)
     private Long propertyId;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "tenant_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "tenant_id")
     private User tenant;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "agent_id", nullable = false)
     private User agent;
 
-    @Column(name = "requested_at", nullable = false)
+    @Column(name = "requested_at")
     private LocalDateTime requestedAt;
 
-    @Column(name = "scheduled_at")
+    @Column(name = "scheduled_at", nullable = false)
     private LocalDateTime scheduledAt;
 
     @Enumerated(EnumType.STRING)
@@ -58,15 +65,13 @@ public class Meeting {
     @Builder
     private Meeting(
             Long propertyId,
-            User tenant,
             User agent,
-            LocalDateTime requestedAt
+            LocalDateTime scheduledAt
     ) {
         this.propertyId = propertyId;
-        this.tenant = tenant;
         this.agent = agent;
-        this.requestedAt = requestedAt;
-        this.status = MeetingStatus.REQUESTED;
+        this.scheduledAt = scheduledAt;
+        this.status = MeetingStatus.OPEN;
     }
 
     @PrePersist
@@ -81,9 +86,23 @@ public class Meeting {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public void confirm(LocalDateTime scheduledAt) {
-        this.scheduledAt = scheduledAt;
+    public void request(
+            User tenant,
+            LocalDateTime requestedAt
+    ) {
+        this.tenant = tenant;
+        this.requestedAt = requestedAt;
+        this.status = MeetingStatus.REQUESTED;
+    }
+
+    public void confirm() {
         this.status = MeetingStatus.CONFIRMED;
+    }
+
+    public void reopen() {
+        this.tenant = null;
+        this.requestedAt = null;
+        this.status = MeetingStatus.OPEN;
     }
 
     public void changeSchedule(LocalDateTime scheduledAt) {
@@ -95,13 +114,11 @@ public class Meeting {
     }
 
     public boolean isParticipant(Long userId) {
-        return tenant.getId().equals(userId)
+        return (tenant != null && tenant.getId().equals(userId))
                 || agent.getId().equals(userId);
     }
 
     public boolean isAgent(Long userId) {
         return agent.getId().equals(userId);
     }
-
-
 }

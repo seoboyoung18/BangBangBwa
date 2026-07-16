@@ -23,8 +23,8 @@ public record MeetingResponse(
         return new MeetingResponse(
                 meeting.getId(),
                 meeting.getPropertyId(),
-                meeting.getTenant().getId(),
-                meeting.getTenant().getNickname(),
+                meeting.getTenant() != null ? meeting.getTenant().getId() : null,
+                meeting.getTenant() != null ? meeting.getTenant().getNickname() : null,
                 meeting.getAgent().getId(),
                 meeting.getAgent().getNickname(),
                 meeting.getRequestedAt(),

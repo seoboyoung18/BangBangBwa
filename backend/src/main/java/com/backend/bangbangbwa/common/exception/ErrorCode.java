@@ -21,9 +21,12 @@ public enum ErrorCode {
 
     // Meeting
     MEETING_NOT_FOUND(404,"회의 예약을 찾을 수 없습니다."),
+    MEETING_NOT_AVAILABLE(409,"예약할 수 없는 회의입니다."),
+    DUPLICATE_MEETING_SLOT(409,"동일한 회의 시간대가 이미 존재합니다."),
     MEETING_ALREADY_CANCELED(400,"이미 취소된 회의 예약입니다."),
     MEETING_CANCEL_DEADLINE_PASSED(400,"회의 시작 3시간 전까지만 예약을 취소할 수 있습니다."),
     MEETING_SAME_PARTICIPANT(400,"임차인과 공인중개사는 동일한 사용자일 수 없습니다."),
+    INVALID_MEETING_DATE(400,"회의 일시는 현재 시간 이후여야 합니다."),
     INVALID_MEETING_STATUS(400,"현재 회의 상태에서는 요청한 작업을 수행할 수 없습니다."),
 
     // Common

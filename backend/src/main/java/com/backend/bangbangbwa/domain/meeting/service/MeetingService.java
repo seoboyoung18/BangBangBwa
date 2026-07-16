@@ -2,7 +2,6 @@ package com.backend.bangbangbwa.domain.meeting.service;
 
 import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
-import com.backend.bangbangbwa.domain.meeting.dto.MeetingConfirmRequest;
 import com.backend.bangbangbwa.domain.meeting.dto.MeetingCreateRequest;
 import com.backend.bangbangbwa.domain.meeting.dto.MeetingResponse;
 import com.backend.bangbangbwa.domain.meeting.dto.MeetingScheduleUpdateRequest;
@@ -18,6 +17,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashSet;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -27,113 +28,192 @@ public class MeetingService {
     private final MeetingRepository meetingRepository;
     private final UserRepository userRepository;
 
-    /**
-     * 회의 예약 생성
-     *
-     * 로그인 사용자를 임차인으로 설정하고,
-     * 요청으로 전달받은 agentId를 담당 공인중개사로 설정합니다.
-     */
     @Transactional
-    public MeetingResponse createMeeting(
-            Long tenantId,
+    public List<MeetingResponse> createMeetings(
+            Long agentId,
+            Long propertyId,
             MeetingCreateRequest request
     ) {
-        User tenant = getActiveUser(tenantId);
-        User agent = getActiveUser(request.agentId());
+        User agent = getActiveUser(agentId);
 
-        validateDifferentParticipants(
-                tenant,
-                agent
-        );
+        List<LocalDateTime> scheduledTimes =
+                new LinkedHashSet<>(request.scheduledTimes())
+                        .stream()
+                        .toList();
 
-        Meeting meeting = Meeting.builder()
-                .propertyId(request.propertyId())
-                .tenant(tenant)
-                .agent(agent)
-                .requestedAt(request.requestedAt())
-                .build();
-
-        Meeting savedMeeting =
-                meetingRepository.save(meeting);
-
-        return MeetingResponse.from(savedMeeting);
-    }
-
-    /**
-     * 회의 예약 확정
-     *
-     * 해당 회의의 담당 공인중개사만 확정할 수 있습니다.
-     */
-    @Transactional
-    public MeetingResponse confirmMeeting(
-            Long agentId,
-            Long meetingId,
-            MeetingConfirmRequest request
-    ) {
-        Meeting meeting =
-                getMeetingForAgent(
-                        meetingId,
-                        agentId
-                );
-
-        if (meeting.getStatus() != MeetingStatus.REQUESTED) {
+        if (scheduledTimes.size() != request.scheduledTimes().size()) {
             throw new CustomException(
-                    ErrorCode.INVALID_MEETING_STATUS
+                    ErrorCode.DUPLICATE_MEETING_SLOT
             );
         }
 
-        meeting.confirm(
-                request.scheduledAt()
+        LocalDateTime now = LocalDateTime.now();
+
+        List<Meeting> meetings = scheduledTimes.stream()
+                .map(scheduledAt -> {
+                    if (!scheduledAt.isAfter(now)) {
+                        throw new CustomException(
+                                ErrorCode.INVALID_MEETING_DATE
+                        );
+                    }
+
+                    boolean duplicated = meetingRepository
+                            .existsByPropertyIdAndAgentIdAndScheduledAtAndStatusNotAndDeletedAtIsNull(
+                                    propertyId,
+                                    agentId,
+                                    scheduledAt,
+                                    MeetingStatus.CANCELED
+                            );
+
+                    if (duplicated) {
+                        throw new CustomException(
+                                ErrorCode.DUPLICATE_MEETING_SLOT
+                        );
+                    }
+
+                    return Meeting.builder()
+                            .propertyId(propertyId)
+                            .agent(agent)
+                            .scheduledAt(scheduledAt)
+                            .build();
+                })
+                .toList();
+
+        return meetingRepository.saveAll(meetings)
+                .stream()
+                .map(MeetingResponse::from)
+                .toList();
+    }
+
+    @Transactional
+    public MeetingResponse requestMeeting(
+            Long tenantId,
+            Long meetingId
+    ) {
+        User tenant = getActiveUser(tenantId);
+        LocalDateTime requestedAt = LocalDateTime.now();
+
+        Meeting meeting = meetingRepository
+                .findAvailableMeetingForUpdate(
+                        meetingId,
+                        MeetingStatus.OPEN,
+                        requestedAt
+                )
+                .orElseThrow(() ->
+                        new CustomException(
+                                ErrorCode.MEETING_NOT_AVAILABLE
+                        )
+                );
+
+        validateDifferentParticipants(
+                tenant,
+                meeting.getAgent()
+        );
+
+        meeting.request(
+                tenant,
+                requestedAt
         );
 
         return MeetingResponse.from(meeting);
     }
 
-    /**
-     * 확정된 회의 일정 변경
-     *
-     * 해당 회의의 임차인 또는 공인중개사만 변경할 수 있습니다.
-     */
+    @Transactional
+    public MeetingResponse confirmMeeting(
+            Long agentId,
+            Long meetingId
+    ) {
+        Meeting meeting = getMeetingForAgent(
+                meetingId,
+                agentId
+        );
+
+        validateStatus(
+                meeting,
+                MeetingStatus.REQUESTED
+        );
+
+        meeting.confirm();
+
+        return MeetingResponse.from(meeting);
+    }
+
+    @Transactional
+    public MeetingResponse rejectMeeting(
+            Long agentId,
+            Long meetingId
+    ) {
+        Meeting meeting = getMeetingForAgent(
+                meetingId,
+                agentId
+        );
+
+        validateStatus(
+                meeting,
+                MeetingStatus.REQUESTED
+        );
+
+        meeting.reopen();
+
+        return MeetingResponse.from(meeting);
+    }
+
+    @Transactional
+    public MeetingResponse withdrawMeeting(
+            Long tenantId,
+            Long meetingId
+    ) {
+        Meeting meeting = meetingRepository
+                .findByIdAndTenantId(
+                        meetingId,
+                        tenantId
+                )
+                .orElseThrow(() ->
+                        new CustomException(
+                                ErrorCode.MEETING_NOT_FOUND
+                        )
+                );
+
+        validateStatus(
+                meeting,
+                MeetingStatus.REQUESTED
+        );
+
+        meeting.reopen();
+
+        return MeetingResponse.from(meeting);
+    }
+
     @Transactional
     public MeetingResponse updateMeetingSchedule(
             Long userId,
             Long meetingId,
             MeetingScheduleUpdateRequest request
     ) {
-        Meeting meeting =
-                getAccessibleMeeting(
-                        meetingId,
-                        userId
-                );
-
-        if (meeting.getStatus() != MeetingStatus.CONFIRMED) {
-            throw new CustomException(
-                    ErrorCode.INVALID_MEETING_STATUS
-            );
-        }
-
-        meeting.changeSchedule(
-                request.scheduledAt()
+        Meeting meeting = getAccessibleMeeting(
+                meetingId,
+                userId
         );
+
+        validateStatus(
+                meeting,
+                MeetingStatus.CONFIRMED
+        );
+
+        meeting.changeSchedule(request.scheduledAt());
 
         return MeetingResponse.from(meeting);
     }
 
-    /**
-     * 회의 예약 취소
-     *
-     * 해당 회의의 임차인 또는 공인중개사만 취소할 수 있습니다.
-     */
     @Transactional
     public void cancelMeeting(
             Long userId,
             Long meetingId
     ) {
-        Meeting meeting =
-                getAccessibleMeeting(
-                        meetingId,
-                        userId
-                );
+        Meeting meeting = getAccessibleMeeting(
+                meetingId,
+                userId
+        );
 
         if (meeting.getStatus() == MeetingStatus.CANCELED) {
             throw new CustomException(
@@ -141,17 +221,30 @@ public class MeetingService {
             );
         }
 
+        if (meeting.getStatus() == MeetingStatus.REQUESTED) {
+            throw new CustomException(
+                    ErrorCode.INVALID_MEETING_STATUS
+            );
+        }
+
         validateCancellationDeadline(meeting);
-
-
         meeting.cancel();
     }
 
-    /**
-     * 로그인 사용자의 회의 예약 목록 조회
-     *
-     * 임차인 또는 공인중개사로 참여 중인 회의를 조회합니다.
-     */
+    public Page<MeetingResponse> getAvailableMeetings(
+            Long propertyId,
+            Pageable pageable
+    ) {
+        return meetingRepository
+                .findAllAvailableByPropertyId(
+                        propertyId,
+                        MeetingStatus.OPEN,
+                        LocalDateTime.now(),
+                        pageable
+                )
+                .map(MeetingResponse::from);
+    }
+
     public Page<MeetingResponse> getMeetings(
             Long userId,
             Pageable pageable
@@ -166,11 +259,6 @@ public class MeetingService {
                 .map(MeetingResponse::from);
     }
 
-    /**
-     * 회의 예약 상세 조회
-     *
-     * 해당 회의의 임차인 또는 공인중개사만 조회할 수 있습니다.
-     */
     public MeetingResponse getMeetingDetail(
             Long userId,
             Long meetingId
@@ -189,12 +277,6 @@ public class MeetingService {
         return MeetingResponse.from(meeting);
     }
 
-    /**
-     * 일정 변경 및 취소를 위한 회의 조회
-     *
-     * JWT 사용자가 해당 회의의 임차인 또는
-     * 공인중개사인 경우에만 조회됩니다.
-     */
     private Meeting getAccessibleMeeting(
             Long meetingId,
             Long userId
@@ -211,11 +293,6 @@ public class MeetingService {
                 );
     }
 
-    /**
-     * 회의 확정을 위한 조회
-     *
-     * JWT 사용자가 담당 공인중개사인 경우에만 조회됩니다.
-     */
     private Meeting getMeetingForAgent(
             Long meetingId,
             Long agentId
@@ -232,9 +309,6 @@ public class MeetingService {
                 );
     }
 
-    /**
-     * 탈퇴하지 않은 사용자 조회
-     */
     private User getActiveUser(Long userId) {
         return userRepository
                 .findByIdAndDeletedAtIsNull(userId)
@@ -245,9 +319,6 @@ public class MeetingService {
                 );
     }
 
-    /**
-     * 임차인과 공인중개사가 같은 사용자인지 검사
-     */
     private void validateDifferentParticipants(
             User tenant,
             User agent
@@ -259,28 +330,27 @@ public class MeetingService {
         }
     }
 
-    /**
-    *미팅 시간 3시간 전에는 취소 불가능 검증 코드
-    */
-     private void validateCancellationDeadline(
+    private void validateStatus(
+            Meeting meeting,
+            MeetingStatus expectedStatus
+    ) {
+        if (meeting.getStatus() != expectedStatus) {
+            throw new CustomException(
+                    ErrorCode.INVALID_MEETING_STATUS
+            );
+        }
+    }
+
+    private void validateCancellationDeadline(
             Meeting meeting
     ) {
-        LocalDateTime meetingTime =
-                meeting.getScheduledAt() != null
-                        ? meeting.getScheduledAt()
-                        : meeting.getRequestedAt();
-
         LocalDateTime cancellationDeadline =
-                meetingTime.minusHours(3);
+                meeting.getScheduledAt().minusHours(3);
 
-        LocalDateTime now =
-                LocalDateTime.now();
-
-        if (now.isAfter(cancellationDeadline)) {
+        if (LocalDateTime.now().isAfter(cancellationDeadline)) {
             throw new CustomException(
                     ErrorCode.MEETING_CANCEL_DEADLINE_PASSED
             );
         }
     }
-
 }
