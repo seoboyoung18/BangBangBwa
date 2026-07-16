@@ -14,11 +14,8 @@ import java.time.LocalDateTime;
         name = "oauth_account",
         uniqueConstraints = {
                 @UniqueConstraint(
-                        name = "uq_oauth_provider_provider_id",
-                        columnNames = {
-                                "provider",
-                                "provider_id"
-                        }
+                        name = "uq_oauth_account_provider_provider_id",
+                        columnNames = {"provider", "provider_id"}
                 )
         }
 )
