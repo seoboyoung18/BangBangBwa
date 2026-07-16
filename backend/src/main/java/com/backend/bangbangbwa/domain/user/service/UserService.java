@@ -2,9 +2,10 @@ package com.backend.bangbangbwa.domain.user.service;
 
 import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
-import com.backend.bangbangbwa.domain.user.dto.OAuthUserInfo;
+import com.backend.bangbangbwa.domain.oauth.dto.OAuthUserInfo;
+import com.backend.bangbangbwa.domain.oauth.service.OAuthAccountService;
 import com.backend.bangbangbwa.domain.user.dto.UserResponse;
-import com.backend.bangbangbwa.domain.user.entity.OAuthAccount;
+import com.backend.bangbangbwa.domain.oauth.entity.OAuthAccount;
 import com.backend.bangbangbwa.domain.user.entity.User;
 import com.backend.bangbangbwa.domain.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;

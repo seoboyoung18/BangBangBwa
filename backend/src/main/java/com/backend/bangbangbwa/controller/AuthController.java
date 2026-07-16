@@ -3,7 +3,7 @@ package com.backend.bangbangbwa.controller;
 import com.backend.bangbangbwa.common.response.ApiResponse;
 import com.backend.bangbangbwa.domain.user.dto.SocialLoginRequest;
 import com.backend.bangbangbwa.domain.user.dto.TokenResponse;
-import com.backend.bangbangbwa.domain.user.service.AuthService;
+import com.backend.bangbangbwa.domain.oauth.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;

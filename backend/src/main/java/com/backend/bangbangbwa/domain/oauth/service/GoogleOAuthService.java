@@ -1,9 +1,9 @@
-package com.backend.bangbangbwa.domain.user.service;
+package com.backend.bangbangbwa.domain.oauth.service;
 
 import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
-import com.backend.bangbangbwa.domain.user.dto.OAuthUserInfo;
-import com.backend.bangbangbwa.domain.user.entity.OAuthProvider;
+import com.backend.bangbangbwa.domain.oauth.dto.OAuthUserInfo;
+import com.backend.bangbangbwa.domain.oauth.entity.OAuthProvider;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,33 +15,31 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
-import lombok.extern.slf4j.Slf4j;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
-public class KakaoOAuthService implements OAuthService {
+public class GoogleOAuthService implements OAuthService {
 
-    private static final String KAKAO_TOKEN_URL =
-            "https://kauth.kakao.com/oauth/token";
+    private static final String GOOGLE_TOKEN_URL =
+            "https://oauth2.googleapis.com/token";
 
-    private static final String KAKAO_USER_INFO_URL =
-            "https://kapi.kakao.com/v2/user/me";
+    private static final String GOOGLE_USER_INFO_URL =
+            "https://openidconnect.googleapis.com/v1/userinfo";
 
     private final RestClient restClient;
 
-    @Value("${oauth.kakao.client-id}")
+    @Value("${oauth.google.client-id}")
     private String clientId;
 
-    @Value("${oauth.kakao.client-secret:}")
+    @Value("${oauth.google.client-secret}")
     private String clientSecret;
 
-    @Value("${oauth.kakao.redirect-uri}")
+    @Value("${oauth.google.redirect-uri}")
     private String redirectUri;
 
     @Override
     public OAuthProvider provider() {
-        return OAuthProvider.KAKAO;
+        return OAuthProvider.GOOGLE;
     }
 
     @Override
@@ -49,48 +47,44 @@ public class KakaoOAuthService implements OAuthService {
             String authorizationCode
     ) {
         String accessToken =
-                getAccessToken(
+                exchangeAuthorizationCode(
                         authorizationCode
                 );
 
         return getUserInfo(accessToken);
     }
 
-    private String getAccessToken(
+    private String exchangeAuthorizationCode(
             String authorizationCode
     ) {
-        MultiValueMap<String, String> formData =
-                new LinkedMultiValueMap<>();
+        try {
+            MultiValueMap<String, String> formData =
+                    new LinkedMultiValueMap<>();
 
-        formData.add(
-                "grant_type",
-                "authorization_code"
-        );
-        formData.add(
-                "client_id",
-                clientId
-        );
-        formData.add(
-                "redirect_uri",
-                redirectUri
-        );
-        formData.add(
-                "code",
-                authorizationCode
-        );
-
-        if (clientSecret != null
-                && !clientSecret.isBlank()) {
+            formData.add(
+                    "grant_type",
+                    "authorization_code"
+            );
+            formData.add(
+                    "client_id",
+                    clientId
+            );
             formData.add(
                     "client_secret",
                     clientSecret
             );
-        }
+            formData.add(
+                    "redirect_uri",
+                    redirectUri
+            );
+            formData.add(
+                    "code",
+                    authorizationCode
+            );
 
-        try {
-            KakaoTokenResponse response =
+            GoogleTokenResponse response =
                     restClient.post()
-                            .uri(KAKAO_TOKEN_URL)
+                            .uri(GOOGLE_TOKEN_URL)
                             .contentType(
                                     MediaType.APPLICATION_FORM_URLENCODED
                             )
@@ -99,17 +93,12 @@ public class KakaoOAuthService implements OAuthService {
                             .onStatus(
                                     HttpStatusCode::isError,
                                     (request, responseStatus) -> {
-                                        log.warn(
-                                                "카카오 Access Token 발급 실패. status={}",
-                                                responseStatus.getStatusCode()
-                                        );
-
                                         throw new CustomException(
                                                 ErrorCode.INVALID_SOCIAL_TOKEN
                                         );
                                     }
                             )
-                            .body(KakaoTokenResponse.class);
+                            .body(GoogleTokenResponse.class);
 
             if (response == null
                     || response.accessToken() == null
@@ -124,11 +113,6 @@ public class KakaoOAuthService implements OAuthService {
         } catch (CustomException exception) {
             throw exception;
         } catch (RestClientException exception) {
-            log.warn(
-                    "카카오 Access Token 요청 중 통신 오류가 발생했습니다.",
-                    exception
-            );
-
             throw new CustomException(
                     ErrorCode.INVALID_SOCIAL_TOKEN
             );
@@ -139,9 +123,9 @@ public class KakaoOAuthService implements OAuthService {
             String accessToken
     ) {
         try {
-            KakaoUserInfoResponse response =
+            GoogleUserInfoResponse response =
                     restClient.get()
-                            .uri(KAKAO_USER_INFO_URL)
+                            .uri(GOOGLE_USER_INFO_URL)
                             .header(
                                     HttpHeaders.AUTHORIZATION,
                                     "Bearer " + accessToken
@@ -150,74 +134,39 @@ public class KakaoOAuthService implements OAuthService {
                             .onStatus(
                                     HttpStatusCode::isError,
                                     (request, responseStatus) -> {
-                                        log.warn(
-                                                "카카오 사용자 정보 조회 실패. status={}",
-                                                responseStatus.getStatusCode()
-                                        );
-
                                         throw new CustomException(
                                                 ErrorCode.INVALID_SOCIAL_TOKEN
                                         );
                                     }
                             )
-                            .body(KakaoUserInfoResponse.class);
+                            .body(GoogleUserInfoResponse.class);
 
             if (response == null
-                    || response.id() == null) {
+                    || response.providerId() == null
+                    || response.providerId().isBlank()) {
                 throw new CustomException(
                         ErrorCode.INVALID_SOCIAL_TOKEN
                 );
             }
 
-            KakaoAccount account =
-                    response.kakaoAccount();
-
-            KakaoProfile profile =
-                    account == null
-                            ? null
-                            : account.profile();
-
-            String nickname =
-                    profile == null
-                            ? null
-                            : profile.nickname();
-
-            String profileImage =
-                    profile == null
-                            ? null
-                            : profile.profileImageUrl();
-
-            String email =
-                    account == null
-                            ? null
-                            : account.email();
-
             return new OAuthUserInfo(
-                    String.valueOf(response.id()),
-                    nickname,
-                    nickname,
-                    email,
-                    profileImage
+                    response.providerId(),
+                    response.name(),
+                    response.name(),
+                    response.email(),
+                    response.picture()
             );
 
         } catch (CustomException exception) {
             throw exception;
         } catch (RestClientException exception) {
-            log.warn(
-                    "카카오 사용자 정보 요청 중 통신 오류가 발생했습니다.",
-                    exception
-            );
-
             throw new CustomException(
                     ErrorCode.INVALID_SOCIAL_TOKEN
             );
         }
     }
 
-    private record KakaoTokenResponse(
-            @JsonProperty("token_type")
-            String tokenType,
-
+    private record GoogleTokenResponse(
             @JsonProperty("access_token")
             String accessToken,
 
@@ -227,32 +176,23 @@ public class KakaoOAuthService implements OAuthService {
             @JsonProperty("refresh_token")
             String refreshToken,
 
-            @JsonProperty("refresh_token_expires_in")
-            Long refreshTokenExpiresIn,
+            String scope,
 
-            String scope
+            @JsonProperty("token_type")
+            String tokenType,
+
+            @JsonProperty("id_token")
+            String idToken
     ) {
     }
 
-    private record KakaoUserInfoResponse(
-            Long id,
+    private record GoogleUserInfoResponse(
+            @JsonProperty("sub")
+            String providerId,
 
-            @JsonProperty("kakao_account")
-            KakaoAccount kakaoAccount
-    ) {
-    }
-
-    private record KakaoAccount(
+            String name,
             String email,
-            KakaoProfile profile
-    ) {
-    }
-
-    private record KakaoProfile(
-            String nickname,
-
-            @JsonProperty("profile_image_url")
-            String profileImageUrl
+            String picture
     ) {
     }
 }

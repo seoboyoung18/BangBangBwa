@@ -1,9 +1,10 @@
-package com.backend.bangbangbwa.domain.user.service;
+package com.backend.bangbangbwa.domain.oauth.service;
 
 import com.backend.bangbangbwa.domain.user.dto.LoginResult;
 import com.backend.bangbangbwa.domain.user.dto.SocialLoginRequest;
 import com.backend.bangbangbwa.domain.user.dto.TokenResponse;
-import com.backend.bangbangbwa.domain.user.entity.OAuthProvider;
+import com.backend.bangbangbwa.domain.oauth.entity.OAuthProvider;
+import com.backend.bangbangbwa.domain.user.service.JwtService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

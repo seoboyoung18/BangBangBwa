@@ -1,4 +1,4 @@
-package com.backend.bangbangbwa.domain.user.dto;
+package com.backend.bangbangbwa.domain.oauth.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;

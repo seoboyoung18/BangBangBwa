@@ -1,12 +1,13 @@
-package com.backend.bangbangbwa.domain.user.service;
+package com.backend.bangbangbwa.domain.oauth.service;
 
 import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.domain.user.dto.LoginResult;
-import com.backend.bangbangbwa.domain.user.dto.OAuthUserInfo;
-import com.backend.bangbangbwa.domain.user.entity.OAuthAccount;
-import com.backend.bangbangbwa.domain.user.entity.OAuthProvider;
+import com.backend.bangbangbwa.domain.oauth.dto.OAuthUserInfo;
+import com.backend.bangbangbwa.domain.oauth.entity.OAuthAccount;
+import com.backend.bangbangbwa.domain.oauth.entity.OAuthProvider;
 import com.backend.bangbangbwa.domain.user.entity.User;
+import com.backend.bangbangbwa.domain.user.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

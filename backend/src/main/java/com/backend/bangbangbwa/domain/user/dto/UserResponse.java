@@ -1,6 +1,6 @@
 package com.backend.bangbangbwa.domain.user.dto;
 
-import com.backend.bangbangbwa.domain.user.entity.OAuthAccount;
+import com.backend.bangbangbwa.domain.oauth.entity.OAuthAccount;
 import com.backend.bangbangbwa.domain.user.entity.User;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;

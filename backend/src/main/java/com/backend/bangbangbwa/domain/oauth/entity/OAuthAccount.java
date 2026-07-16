@@ -1,5 +1,6 @@
-package com.backend.bangbangbwa.domain.user.entity;
+package com.backend.bangbangbwa.domain.oauth.entity;
 
+import com.backend.bangbangbwa.domain.user.entity.User;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Builder;

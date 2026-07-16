@@ -1,5 +1,8 @@
-package com.backend.bangbangbwa.domain.user.entity;
+package com.backend.bangbangbwa.domain.oauth.entity;
 
+import lombok.Getter;
+
+@Getter
 public enum OAuthProvider {
     KAKAO("kakao"),
     GOOGLE("google");
@@ -10,7 +13,4 @@ public enum OAuthProvider {
         this.value = value;
     }
 
-    public String getValue() {
-        return value;
-    }
 }
