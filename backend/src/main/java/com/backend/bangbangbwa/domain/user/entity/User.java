@@ -97,9 +97,11 @@ public class User {
     }
 
     public void delete() {
-        if (!isDeleted()) {
-            this.deletedAt = LocalDateTime.now();
-        }
+        this.nickname = null;
+        this.name = null;
+        this.birth = null;
+        this.phone = null;
+        this.deletedAt = LocalDateTime.now();
     }
 
     public boolean isDeleted() {
