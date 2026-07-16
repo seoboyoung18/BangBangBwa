@@ -19,6 +19,12 @@ public enum ErrorCode {
     INVALID_ACCESS_TOKEN(401, "유효하지 않은 Access Token입니다."),
     EXPIRED_ACCESS_TOKEN(401, "Access Token이 만료되었습니다."),
 
+    // Meeting
+    MEETING_NOT_FOUND(404,"회의 예약을 찾을 수 없습니다."),
+    MEETING_ALREADY_CANCELED(400,"이미 취소된 회의 예약입니다."),
+    MEETING_SAME_PARTICIPANT(400,"임차인과 공인중개사는 동일한 사용자일 수 없습니다."),
+    INVALID_MEETING_STATUS(400,"현재 회의 상태에서는 요청한 작업을 수행할 수 없습니다."),
+
     // Common
     INVALID_REQUEST(400, "잘못된 요청입니다."),
     INTERNAL_SERVER_ERROR(500, "서버 내부 오류가 발생했습니다.");
