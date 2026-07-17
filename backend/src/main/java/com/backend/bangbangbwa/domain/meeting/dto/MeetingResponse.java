@@ -2,22 +2,27 @@ package com.backend.bangbangbwa.domain.meeting.dto;
 
 import com.backend.bangbangbwa.domain.meeting.entity.Meeting;
 import com.backend.bangbangbwa.domain.meeting.entity.MeetingStatus;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
 
 import java.time.LocalDateTime;
 
-public record MeetingResponse(
-        Long meetingId,
-        Long propertyId,
-        Long tenantId,
-        String tenantNickname,
-        Long agentId,
-        String agentNickname,
-        LocalDateTime requestedAt,
-        LocalDateTime scheduledAt,
-        MeetingStatus status,
-        LocalDateTime createdAt,
-        LocalDateTime updatedAt
-) {
+@Getter
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
+public class MeetingResponse {
+
+    private Long meetingId;
+    private Long propertyId;
+    private Long tenantId;
+    private String tenantNickname;
+    private Long agentId;
+    private String agentNickname;
+    private LocalDateTime requestedAt;
+    private LocalDateTime scheduledAt;
+    private MeetingStatus status;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
 
     public static MeetingResponse from(Meeting meeting) {
         return new MeetingResponse(

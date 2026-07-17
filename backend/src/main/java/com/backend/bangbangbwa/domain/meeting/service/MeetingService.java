@@ -39,11 +39,11 @@ public class MeetingService {
         User agent = getActiveUser(agentId);
 
         List<LocalDateTime> scheduledTimes =
-                new LinkedHashSet<>(request.scheduledTimes())
+                new LinkedHashSet<>(request.getScheduledTimes())
                         .stream()
                         .toList();
 
-        if (scheduledTimes.size() != request.scheduledTimes().size()) {
+        if (scheduledTimes.size() != request.getScheduledTimes().size()) {
             throw new CustomException(
                     ErrorCode.DUPLICATE_MEETING_SLOT
             );
@@ -208,7 +208,7 @@ public class MeetingService {
                         meeting.getId(),
                         meeting.getPropertyId(),
                         meeting.getAgent().getId(),
-                        request.scheduledAt(),
+                        request.getScheduledAt(),
                         MeetingStatus.CANCELED
                 );
 
@@ -218,7 +218,7 @@ public class MeetingService {
             );
         }
 
-        meeting.changeSchedule(request.scheduledAt());
+        meeting.changeSchedule(request.getScheduledAt());
 
         return MeetingResponse.from(meeting);
     }
