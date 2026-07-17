@@ -103,6 +103,18 @@ public class PropertyService {
         ).map(PropertySummaryResponse::from);
     }
 
+    public PropertyDetailResponse getProperty(Long propertyId) {
+        Property property = propertyRepository
+                .findByIdAndDeletedAtIsNull(propertyId)
+                .orElseThrow(() ->
+                        new CustomException(
+                                ErrorCode.PROPERTY_NOT_FOUND
+                        )
+                );
+
+        return PropertyDetailResponse.from(property);
+    }
+
     private User getActiveUser(Long userId) {
         return userRepository
                 .findByIdAndDeletedAtIsNull(userId)

@@ -82,6 +82,26 @@ public class PropertyController {
         );
     }
 
+    /**
+     * 매물 상세 조회
+     */
+    @GetMapping("/{propertyId}")
+    @Operation(summary = "매물 상세 조회", description = "매물 상세 정보를 조회합니다")
+    public ResponseEntity<ApiResponse<PropertyDetailResponse>>
+    getProperty(
+            @PathVariable Long propertyId
+    ) {
+        PropertyDetailResponse response =
+                propertyService.getProperty(propertyId);
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "매물 상세 조회가 완료되었습니다.",
+                        response
+                )
+        );
+    }
+
     private Long extractUserId(Jwt jwt) {
         return Long.valueOf(jwt.getSubject());
     }
