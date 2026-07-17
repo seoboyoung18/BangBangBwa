@@ -4,6 +4,8 @@ import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.domain.property.dto.PropertyCreateRequest;
 import com.backend.bangbangbwa.domain.property.dto.PropertyDetailResponse;
+import com.backend.bangbangbwa.domain.property.dto.PropertySearchRequest;
+import com.backend.bangbangbwa.domain.property.dto.PropertySummaryResponse;
 import com.backend.bangbangbwa.domain.property.entity.Property;
 import com.backend.bangbangbwa.domain.property.entity.RoomType;
 import com.backend.bangbangbwa.domain.property.entity.TransactionType;
@@ -11,8 +13,11 @@ import com.backend.bangbangbwa.domain.property.repository.PropertyRepository;
 import com.backend.bangbangbwa.domain.user.entity.User;
 import com.backend.bangbangbwa.domain.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 @Service
 @RequiredArgsConstructor
@@ -64,6 +69,38 @@ public class PropertyService {
         return PropertyDetailResponse.from(
                 propertyRepository.save(property)
         );
+    }
+
+    public Page<PropertySummaryResponse> getProperties(
+            PropertySearchRequest request,
+            Pageable pageable
+    ) {
+        String query = StringUtils.hasText(request.getQuery())
+                ? request.getQuery()
+                : null;
+
+        String sigungu = StringUtils.hasText(request.getSigungu())
+                ? request.getSigungu()
+                : null;
+
+        TransactionType transactionType =
+                StringUtils.hasText(request.getTransactionType())
+                        ? TransactionType.from(request.getTransactionType())
+                        : null;
+
+        RoomType roomType = StringUtils.hasText(request.getRoomType())
+                ? RoomType.from(request.getRoomType())
+                : null;
+
+        return propertyRepository.search(
+                query,
+                sigungu,
+                transactionType,
+                roomType,
+                request.getMinDeposit(),
+                request.getMaxDeposit(),
+                pageable
+        ).map(PropertySummaryResponse::from);
     }
 
     private User getActiveUser(Long userId) {

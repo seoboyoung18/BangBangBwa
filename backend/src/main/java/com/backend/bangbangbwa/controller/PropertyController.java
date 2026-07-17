@@ -3,11 +3,17 @@ package com.backend.bangbangbwa.controller;
 import com.backend.bangbangbwa.common.response.ApiResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertyCreateRequest;
 import com.backend.bangbangbwa.domain.property.dto.PropertyDetailResponse;
+import com.backend.bangbangbwa.domain.property.dto.PropertySearchRequest;
+import com.backend.bangbangbwa.domain.property.dto.PropertySummaryResponse;
 import com.backend.bangbangbwa.domain.property.service.PropertyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -43,6 +49,34 @@ public class PropertyController {
         return ResponseEntity.status(HttpStatus.CREATED).body(
                 ApiResponse.created(
                         "매물 등록이 완료되었습니다.",
+                        response
+                )
+        );
+    }
+
+    /**
+     * 매물 목록 조회
+     */
+    @GetMapping
+    @Operation(summary = "매물 목록 조회", description = "조건에 맞는 매물 목록을 조회합니다")
+    public ResponseEntity<ApiResponse<Page<PropertySummaryResponse>>>
+    getProperties(
+            @ModelAttribute PropertySearchRequest request,
+            @PageableDefault(
+                    size = 20,
+                    sort = "createdAt",
+                    direction = Sort.Direction.DESC
+            ) Pageable pageable
+    ) {
+        Page<PropertySummaryResponse> response =
+                propertyService.getProperties(
+                        request,
+                        pageable
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "매물 목록 조회가 완료되었습니다.",
                         response
                 )
         );
