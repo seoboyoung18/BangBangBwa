@@ -1,0 +1,61 @@
+package com.backend.bangbangbwa.domain.property.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+import java.math.BigDecimal;
+
+@Getter
+@NoArgsConstructor
+public class PropertyCreateRequest {
+
+    @NotBlank(message = "제목은 필수입니다.")
+    @Size(max = 100, message = "제목은 100자 이하여야 합니다.")
+    private String title;
+
+    @NotBlank(message = "거래 유형은 필수입니다.")
+    private String transactionType;
+
+    @NotBlank(message = "방 종류는 필수입니다.")
+    private String roomType;
+
+    /** 보증금 또는 매매가 (단위: 만원). 55000 = 5억 5천만원 */
+    @NotNull(message = "보증금은 필수입니다.")
+    @PositiveOrZero(message = "보증금은 0 이상이어야 합니다.")
+    private Integer deposit;
+
+    /** 월세 (단위: 만원). 매매·전세는 0 */
+    @PositiveOrZero(message = "월세는 0 이상이어야 합니다.")
+    private Integer monthlyRent;
+
+    /** 관리비 (단위: 만원) */
+    @PositiveOrZero(message = "관리비는 0 이상이어야 합니다.")
+    private Integer maintenanceFee;
+
+    @NotBlank(message = "시군구는 필수입니다.")
+    @Size(max = 30, message = "시군구는 30자 이하여야 합니다.")
+    private String sigungu;
+
+    @NotBlank(message = "동은 필수입니다.")
+    @Size(max = 30, message = "동은 30자 이하여야 합니다.")
+    private String dong;
+
+    @Size(max = 50, message = "지번은 50자 이하여야 합니다.")
+    private String lotNumber;
+
+    private BigDecimal latitude;
+
+    private BigDecimal longitude;
+
+    private Double area;
+
+    private Integer floor;
+
+    private Integer totalFloor;
+
+    private String description;
+}

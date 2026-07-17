@@ -1,0 +1,103 @@
+package com.backend.bangbangbwa.domain.property.service;
+
+import com.backend.bangbangbwa.common.exception.CustomException;
+import com.backend.bangbangbwa.common.exception.ErrorCode;
+import com.backend.bangbangbwa.domain.property.dto.PropertyCreateRequest;
+import com.backend.bangbangbwa.domain.property.dto.PropertyDetailResponse;
+import com.backend.bangbangbwa.domain.property.entity.Property;
+import com.backend.bangbangbwa.domain.property.entity.RoomType;
+import com.backend.bangbangbwa.domain.property.entity.TransactionType;
+import com.backend.bangbangbwa.domain.property.repository.PropertyRepository;
+import com.backend.bangbangbwa.domain.user.entity.User;
+import com.backend.bangbangbwa.domain.user.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class PropertyService {
+
+    private final PropertyRepository propertyRepository;
+    private final UserRepository userRepository;
+
+    // TODO(role): users.role 추가 후 중개사(AGENT)만 등록 가능하도록 검증
+    @Transactional
+    public PropertyDetailResponse createProperty(
+            Long userId,
+            PropertyCreateRequest request
+    ) {
+        User registrant = getActiveUser(userId);
+
+        TransactionType transactionType =
+                TransactionType.from(request.getTransactionType());
+        RoomType roomType =
+                RoomType.from(request.getRoomType());
+
+        validateFloor(request.getFloor(), request.getTotalFloor());
+
+        Integer monthlyRent = resolveMonthlyRent(
+                transactionType,
+                request.getMonthlyRent()
+        );
+
+        Property property = Property.builder()
+                .registrant(registrant)
+                .title(request.getTitle())
+                .sigungu(request.getSigungu())
+                .dong(request.getDong())
+                .lotNumber(request.getLotNumber())
+                .latitude(request.getLatitude())
+                .longitude(request.getLongitude())
+                .deposit(request.getDeposit())
+                .monthlyRent(monthlyRent)
+                .maintenanceFee(request.getMaintenanceFee())
+                .transactionType(transactionType)
+                .roomType(roomType)
+                .floor(request.getFloor())
+                .totalFloor(request.getTotalFloor())
+                .area(request.getArea())
+                .description(request.getDescription())
+                .build();
+
+        return PropertyDetailResponse.from(
+                propertyRepository.save(property)
+        );
+    }
+
+    private User getActiveUser(Long userId) {
+        return userRepository
+                .findByIdAndDeletedAtIsNull(userId)
+                .orElseThrow(() ->
+                        new CustomException(
+                                ErrorCode.USER_NOT_FOUND
+                        )
+                );
+    }
+
+    private void validateFloor(Integer floor, Integer totalFloor) {
+        if (floor == null || totalFloor == null) {
+            return;
+        }
+
+        if (floor > totalFloor) {
+            throw new CustomException(ErrorCode.INVALID_REQUEST);
+        }
+    }
+
+    private Integer resolveMonthlyRent(
+            TransactionType transactionType,
+            Integer monthlyRent
+    ) {
+        if (transactionType == TransactionType.MONTHLY_RENT) {
+            return monthlyRent;
+        }
+
+        if (monthlyRent != null && monthlyRent != 0) {
+            throw new CustomException(ErrorCode.INVALID_REQUEST);
+        }
+
+        return 0;
+    }
+}
