@@ -18,7 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -49,6 +51,15 @@ public class MeetingService {
 
         LocalDateTime now = LocalDateTime.now();
 
+        Set<LocalDateTime> unavailableTimes = new HashSet<>(
+                meetingRepository.findUnavailableTimes(
+                        propertyId,
+                        agentId,
+                        scheduledTimes,
+                        MeetingStatus.CANCELED
+                )
+        );
+
         List<Meeting> meetings = scheduledTimes.stream()
                 .map(scheduledAt -> {
                     if (!scheduledAt.isAfter(now)) {
@@ -57,14 +68,7 @@ public class MeetingService {
                         );
                     }
 
-                    boolean duplicated = meetingRepository
-                            .existsByPropertyIdAndScheduledAtAndStatusNotAndDeletedAtIsNull(
-                                    propertyId,
-                                    scheduledAt,
-                                    MeetingStatus.CANCELED
-                            );
-
-                    if (duplicated) {
+                    if (unavailableTimes.contains(scheduledAt)) {
                         throw new CustomException(
                                 ErrorCode.DUPLICATE_MEETING_SLOT
                         );
@@ -203,6 +207,7 @@ public class MeetingService {
                 .existsConflictingMeeting(
                         meeting.getId(),
                         meeting.getPropertyId(),
+                        meeting.getAgent().getId(),
                         request.scheduledAt(),
                         MeetingStatus.CANCELED
                 );
@@ -256,6 +261,30 @@ public class MeetingService {
                         pageable
                 )
                 .map(MeetingResponse::from);
+    }
+
+    public List<LocalDateTime> getUnavailableMeetingTimes(
+            Long agentId,
+            Long propertyId,
+            LocalDateTime from,
+            LocalDateTime to
+    ) {
+        getActiveUser(agentId);
+
+        if (!from.isBefore(to) || from.plusDays(31).isBefore(to)) {
+            throw new CustomException(
+                    ErrorCode.INVALID_REQUEST
+            );
+        }
+
+        return meetingRepository
+                .findUnavailableTimesForAgentAndProperty(
+                        propertyId,
+                        agentId,
+                        from,
+                        to,
+                        MeetingStatus.CANCELED
+                );
     }
 
     public Page<MeetingResponse> getMeetings(

@@ -14,6 +14,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -21,8 +22,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -54,6 +57,34 @@ public class MeetingController {
                                 response
                         )
                 );
+    }
+
+    @GetMapping("/properties/{propertyId}/meetings/unavailable-times")
+    @Operation(summary = "매물별 회의 등록 불가능 시간 조회")
+    public ResponseEntity<ApiResponse<List<LocalDateTime>>> getUnavailableMeetingTimes(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long propertyId,
+            @RequestParam
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            LocalDateTime from,
+            @RequestParam
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+            LocalDateTime to
+    ) {
+        List<LocalDateTime> response =
+                meetingService.getUnavailableMeetingTimes(
+                        extractUserId(jwt),
+                        propertyId,
+                        from,
+                        to
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "회의 등록 불가능 시간 조회가 완료되었습니다.",
+                        response
+                )
+        );
     }
 
     @GetMapping("/properties/{propertyId}/meetings/available")

@@ -11,8 +11,9 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.util.Optional;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
 
 public interface MeetingRepository extends JpaRepository<Meeting, Long> {
 
@@ -73,24 +74,61 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
             @Param("now") LocalDateTime now
     );
 
-    boolean existsByPropertyIdAndScheduledAtAndStatusNotAndDeletedAtIsNull(
-            Long propertyId,
-            LocalDateTime scheduledAt,
-            MeetingStatus excludedStatus
+    @Query("""
+            SELECT DISTINCT m.scheduledAt
+            FROM Meeting m
+            WHERE m.scheduledAt IN :scheduledTimes
+              AND m.status <> :excludedStatus
+              AND m.deletedAt IS NULL
+              AND (
+                    m.propertyId = :propertyId
+                    OR m.agent.id = :agentId
+                  )
+            """)
+    List<LocalDateTime> findUnavailableTimes(
+            @Param("propertyId") Long propertyId,
+            @Param("agentId") Long agentId,
+            @Param("scheduledTimes") List<LocalDateTime> scheduledTimes,
+            @Param("excludedStatus") MeetingStatus excludedStatus
+    );
+
+    @Query("""
+            SELECT DISTINCT m.scheduledAt
+            FROM Meeting m
+            WHERE m.scheduledAt >= :from
+              AND m.scheduledAt < :to
+              AND m.status <> :excludedStatus
+              AND m.deletedAt IS NULL
+              AND (
+                    m.propertyId = :propertyId
+                    OR m.agent.id = :agentId
+                  )
+            ORDER BY m.scheduledAt ASC
+            """)
+    List<LocalDateTime> findUnavailableTimesForAgentAndProperty(
+            @Param("propertyId") Long propertyId,
+            @Param("agentId") Long agentId,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to,
+            @Param("excludedStatus") MeetingStatus excludedStatus
     );
 
     @Query("""
             SELECT CASE WHEN COUNT(m) > 0 THEN true ELSE false END
             FROM Meeting m
             WHERE m.id <> :meetingId
-              AND m.propertyId = :propertyId
               AND m.scheduledAt = :scheduledAt
               AND m.status <> :excludedStatus
               AND m.deletedAt IS NULL
+              AND (
+                    m.propertyId = :propertyId
+                    OR m.agent.id = :agentId
+                  )
             """)
     boolean existsConflictingMeeting(
             @Param("meetingId") Long meetingId,
             @Param("propertyId") Long propertyId,
+            @Param("agentId") Long agentId,
             @Param("scheduledAt") LocalDateTime scheduledAt,
             @Param("excludedStatus") MeetingStatus excludedStatus
     );
