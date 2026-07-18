@@ -31,61 +31,131 @@ public class MeetingService {
     private final UserRepository userRepository;
 
     @Transactional
-    public List<MeetingResponse> createMeetings(
-            Long agentId,
+    public MeetingResponse createMeetings(
+            Long tenantId,
             Long propertyId,
             MeetingCreateRequest request
     ) {
-        User agent = getActiveUser(agentId);
 
-        List<LocalDateTime> scheduledTimes =
-                new LinkedHashSet<>(request.getScheduledTimes())
-                        .stream()
-                        .toList();
+        // 임차인 조회 -> jwt에서 뽑아낸 ID로 임차인이 실제로 있는지 확인하는 코드.
+        User tenant = userRepository
+                .findByIdAndDeletedAtIsNull(tenantId)
+                .orElseThrow(() ->
+                        new CustomException(
+                                ErrorCode.USER_NOT_FOUND
+                        )
+                );
 
-        if (scheduledTimes.size() != request.getScheduledTimes().size()) {
+        // 매물 조회 : 매물쪽 도메인과 연결필요.
+//        Property property = propertyRepository
+//                .findByIdAndDeletedAtIsNull(propertyId)
+//                .orElseThrow(() ->
+//                        new CustomException(
+//                                ErrorCode.PROPERTY_NOT_FOUND
+//                        )
+//                );
+
+        // 매물 등록자를 담당 중개사로 지정 -> 위의 코드와 비슷한 문제.
+//        User agent = property.getRegistrant();
+//
+//        if (tenant.getId().equals(agent.getId())) {
+//            throw new CustomException(
+//                    ErrorCode.MEETING_SAME_PARTICIPANT
+//            );
+//        }
+
+        // 요청한 회의 시간이 유효한지 검증.
+        List<LocalDateTime> preferredTimes =
+                request.getPreferredTimes();
+
+        if (preferredTimes == null
+                || preferredTimes.isEmpty()
+                || preferredTimes.size() > 3) {
             throw new CustomException(
-                    ErrorCode.DUPLICATE_MEETING_SLOT
+                    ErrorCode.INVALID_REQUEST
+            );
+        }
+
+        // 희망 시간 중복 확인 : 각 요청 시간이 서로 달라야 함.
+        if (new HashSet<>(preferredTimes).size()
+                != preferredTimes.size()) {
+            throw new CustomException(
+                    ErrorCode.DUPLICATE_PREFERRED_TIME
             );
         }
 
         LocalDateTime now = LocalDateTime.now();
 
-        Set<LocalDateTime> unavailableTimes = new HashSet<>(
-                meetingRepository.findUnavailableTimes(
-                        propertyId,
-                        agentId,
-                        scheduledTimes,
-                        MeetingStatus.CANCELED
-                )
-        );
+        // 미래 시간 및 30분 단위 확인
+        for (LocalDateTime preferredAt : preferredTimes) {
+            if (preferredAt == null
+                    || !preferredAt.isAfter(now)) {
+                throw new CustomException(
+                        ErrorCode.INVALID_MEETING_DATE
+                );
+            }
 
-        List<Meeting> meetings = scheduledTimes.stream()
-                .map(scheduledAt -> {
-                    if (!scheduledAt.isAfter(now)) {
-                        throw new CustomException(
-                                ErrorCode.INVALID_MEETING_DATE
+            boolean validMinute =
+                    preferredAt.getMinute() == 0
+                            || preferredAt.getMinute() == 30;
+
+            boolean validSecond =
+                    preferredAt.getSecond() == 0
+                            && preferredAt.getNano() == 0;
+
+            if (!validMinute || !validSecond) {
+                throw new CustomException(
+                        ErrorCode.INVALID_MEETING_TIME_SLOT
+                );
+            }
+        }
+
+        // 같은 임차인의 동일 매물 활성 요청 확인
+        boolean activeMeetingExists =
+                meetingRepository
+                        .existsByPropertyIdAndTenant_IdAndStatusInAndDeletedAtIsNull(
+                                propertyId,
+                                tenantId,
+                                List.of(
+                                        MeetingStatus.REQUESTED,
+                                        MeetingStatus.CONFIRMED
+                                )
                         );
-                    }
 
-                    if (unavailableTimes.contains(scheduledAt)) {
-                        throw new CustomException(
-                                ErrorCode.DUPLICATE_MEETING_SLOT
-                        );
-                    }
+        if (activeMeetingExists) {
+            throw new CustomException(
+                    ErrorCode.MEETING_REQUEST_ALREADY_EXISTS
+            );
+        }
 
-                    return Meeting.builder()
-                            .propertyId(propertyId)
-                            .agent(agent)
-                            .scheduledAt(scheduledAt)
-                            .build();
-                })
-                .toList();
+        // 리스트 순서를 1·2·3순위로 변환
+        LocalDateTime preferredAt1 =
+                preferredTimes.get(0);
 
-        return meetingRepository.saveAll(meetings)
-                .stream()
-                .map(MeetingResponse::from)
-                .toList();
+        LocalDateTime preferredAt2 =
+                preferredTimes.size() >= 2
+                        ? preferredTimes.get(1)
+                        : null;
+
+        LocalDateTime preferredAt3 =
+                preferredTimes.size() >= 3
+                        ? preferredTimes.get(2)
+                        : null;
+
+        // 예약 요청 생성
+        Meeting meeting = Meeting.builder()
+                .propertyId(propertyId)
+                .tenant(tenant)
+//                .agent(agent) // 나중에 property 생기면 활성화.
+                .preferredAt1(preferredAt1)
+                .preferredAt2(preferredAt2)
+                .preferredAt3(preferredAt3)
+                .build();
+
+        Meeting savedMeeting =
+                meetingRepository.save(meeting);
+
+        return MeetingResponse.from(savedMeeting);
     }
 
     @Transactional

@@ -4,5 +4,6 @@ public enum MeetingStatus {
     OPEN,
     REQUESTED,
     CONFIRMED,
+    REJECTED,
     CANCELED
 }

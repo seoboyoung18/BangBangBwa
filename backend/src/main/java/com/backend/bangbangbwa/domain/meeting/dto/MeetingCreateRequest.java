@@ -15,12 +15,15 @@ import java.util.List;
 @NoArgsConstructor
 public class MeetingCreateRequest {
 
-    @NotEmpty(message = "회의 가능 시간은 한 개 이상이어야 합니다.")
-    @Size(max = 100, message = "회의 가능 시간은 한 번에 최대 100개까지 등록할 수 있습니다.")
+    @NotNull(message = "희망 회의 시간은 필수입니다.")
+    @Size(
+            min = 1,
+            max = 3,
+            message = "희망 회의 시간은 1개 이상 3개 이하로 입력해야 합니다."
+    )
     private List<
-            @Valid
-            @NotNull(message = "회의 가능 시간은 null일 수 없습니다.")
-            @Future(message = "회의 가능 시간은 현재 시간 이후여야 합니다.")
-            LocalDateTime
-            > scheduledTimes;
+            @NotNull(message = "희망 회의 시간은 null일 수 없습니다.")
+            @Future(message = "희망 회의 시간은 현재 시간 이후여야 합니다.")
+                    LocalDateTime
+            > preferredTimes;
 }

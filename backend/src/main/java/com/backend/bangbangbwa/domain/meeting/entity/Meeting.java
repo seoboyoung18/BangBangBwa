@@ -35,18 +35,24 @@ public class Meeting {
     @Column(name = "property_id", nullable = false)
     private Long propertyId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "tenant_id")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "tenant_id", nullable = false)
     private User tenant;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "agent_id", nullable = false)
     private User agent;
 
-    @Column(name = "requested_at")
-    private LocalDateTime requestedAt;
+    @Column(name = "preferred_at_1", nullable = false)
+    private LocalDateTime preferredAt1;
 
-    @Column(name = "scheduled_at", nullable = false)
+    @Column(name = "preferred_at_2")
+    private LocalDateTime preferredAt2;
+
+    @Column(name = "preferred_at_3")
+    private LocalDateTime preferredAt3;
+
+    @Column(name = "scheduled_at")
     private LocalDateTime scheduledAt;
 
     @Enumerated(EnumType.STRING)
@@ -65,13 +71,19 @@ public class Meeting {
     @Builder
     private Meeting(
             Long propertyId,
+            User tenant,
             User agent,
-            LocalDateTime scheduledAt
+            LocalDateTime preferredAt1,
+            LocalDateTime preferredAt2,
+            LocalDateTime preferredAt3
     ) {
         this.propertyId = propertyId;
+        this.tenant = tenant;
         this.agent = agent;
-        this.scheduledAt = scheduledAt;
-        this.status = MeetingStatus.OPEN;
+        this.preferredAt1 = preferredAt1;
+        this.preferredAt2 = preferredAt2;
+        this.preferredAt3 = preferredAt3;
+        this.status = MeetingStatus.REQUESTED;
     }
 
     @PrePersist
@@ -86,23 +98,13 @@ public class Meeting {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public void request(
-            User tenant,
-            LocalDateTime requestedAt
-    ) {
-        this.tenant = tenant;
-        this.requestedAt = requestedAt;
-        this.status = MeetingStatus.REQUESTED;
-    }
-
-    public void confirm() {
+    public void confirm(LocalDateTime scheduledAt) {
+        this.scheduledAt = scheduledAt;
         this.status = MeetingStatus.CONFIRMED;
     }
 
-    public void reopen() {
-        this.tenant = null;
-        this.requestedAt = null;
-        this.status = MeetingStatus.OPEN;
+    public void reject() {
+        this.status = MeetingStatus.REJECTED;
     }
 
     public void changeSchedule(LocalDateTime scheduledAt) {

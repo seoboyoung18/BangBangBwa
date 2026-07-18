@@ -40,12 +40,12 @@ public class MeetingController {
     //임차인이 특정 매물의 회의 요청을 보냄
     @PostMapping("/properties/{propertyId}/meetings")
     @Operation(summary = "회의 가능 시간 등록")
-    public ResponseEntity<ApiResponse<List<MeetingResponse>>> createMeetings(
+    public ResponseEntity<ApiResponse<MeetingResponse>> createMeetings(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable Long propertyId,
             @Valid @RequestBody MeetingCreateRequest request
     ) {
-        List<MeetingResponse> response =
+        MeetingResponse response =
                 meetingService.createMeetings(
                         extractUserId(jwt),
                         propertyId,
