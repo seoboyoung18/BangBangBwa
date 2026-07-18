@@ -162,12 +162,14 @@ public class MeetingController {
     @Operation(summary = "회의 예약 확정")
     public ResponseEntity<ApiResponse<MeetingResponse>> confirmMeeting(
             @AuthenticationPrincipal Jwt jwt,
-            @PathVariable Long meetingId
+            @PathVariable Long meetingId,
+            @RequestParam int preferredRank
     ) {
         MeetingResponse response =
                 meetingService.confirmMeeting(
                         extractUserId(jwt),
-                        meetingId
+                        meetingId,
+                        preferredRank
                 );
 
         return ResponseEntity.ok(

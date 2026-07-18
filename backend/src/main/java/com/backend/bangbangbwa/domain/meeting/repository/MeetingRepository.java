@@ -195,6 +195,12 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
             Pageable pageable
     );
 
+    boolean existsByAgent_IdAndScheduledAtAndStatusAndDeletedAtIsNull(
+            Long agentId,
+            LocalDateTime scheduledAt,
+            MeetingStatus status
+    );
+
     @EntityGraph(attributePaths = {
             "tenant",
             "agent"

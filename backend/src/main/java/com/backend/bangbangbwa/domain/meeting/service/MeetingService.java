@@ -162,7 +162,8 @@ public class MeetingService {
     @Transactional
     public MeetingResponse confirmMeeting(
             Long agentId,
-            Long meetingId
+            Long meetingId,
+            int preferredRank
     ) {
         Meeting meeting = getMeetingForAgent(
                 meetingId,
@@ -174,7 +175,37 @@ public class MeetingService {
                 MeetingStatus.REQUESTED
         );
 
-        meeting.confirm();
+        LocalDateTime scheduledAt = switch (preferredRank) {
+            case 1 -> meeting.getPreferredAt1();
+            case 2 -> meeting.getPreferredAt2();
+            case 3 -> meeting.getPreferredAt3();
+            default -> throw new CustomException(ErrorCode.INVALID_REQUEST);
+        };
+
+        if (scheduledAt == null) {
+            throw new CustomException(ErrorCode.INVALID_REQUEST);
+        }
+
+        //중개사가 일시가 겹치는 다른 일정이 있다면? -> 아직 완벽히 고립시킨 것은 아님. 추후 DB 차원의 UNIQUE 제약 필요.
+        boolean timeConflict = meetingRepository.existsByAgent_IdAndScheduledAtAndStatusAndDeletedAtIsNull(
+                agentId,
+                scheduledAt,
+                MeetingStatus.CONFIRMED
+        );
+        if(timeConflict){
+            throw new CustomException(
+                    ErrorCode.MEETING_SCHEDULE_CONFLICT
+            );
+        }
+
+        //확정하려는 시간이 이미 과거 시간이라면?
+        if(!scheduledAt.isAfter(LocalDateTime.now())){
+            throw new CustomException(
+                    ErrorCode.INVALID_MEETING_DATE
+            );
+        }
+
+        meeting.confirm(scheduledAt);
 
         return MeetingResponse.from(meeting);
     }
