@@ -18,6 +18,7 @@ public enum ErrorCode {
     // JWT
     INVALID_ACCESS_TOKEN(401, "유효하지 않은 Access Token입니다."),
     EXPIRED_ACCESS_TOKEN(401, "Access Token이 만료되었습니다."),
+    UNAUTHORIZED(401, "인증이 필요합니다."),
 
     // Property
     PROPERTY_NOT_FOUND(404, "매물을 찾을 수 없습니다."),

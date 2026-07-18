@@ -17,6 +17,8 @@ public interface PropertyRepository extends JpaRepository<Property, Long> {
 
     Optional<Property> findByIdAndDeletedAtIsNull(Long propertyId);
 
+    Page<Property> findByRegistrantIdAndDeletedAtIsNull(Long registrantId, Pageable pageable);
+
     @Query("""
             SELECT p FROM Property p
             WHERE p.deletedAt IS NULL

@@ -1,5 +1,7 @@
 package com.backend.bangbangbwa.controller;
 
+import com.backend.bangbangbwa.common.exception.CustomException;
+import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.common.response.ApiResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertyCreateRequest;
 import com.backend.bangbangbwa.domain.property.dto.PropertyDetailResponse;
@@ -81,6 +83,40 @@ public class PropertyController {
         return ResponseEntity.ok(
                 ApiResponse.success(
                         "매물 목록 조회가 완료되었습니다.",
+                        response
+                )
+        );
+    }
+
+    /**
+     * 내 매물 목록 조회
+     */
+    @GetMapping("/me")
+    @Operation(summary = "내 매물 목록 조회", description = "로그인한 중개사가 등록한 매물 목록을 조회합니다")
+    public ResponseEntity<ApiResponse<Page<PropertySummaryResponse>>>
+    getMyProperties(
+            @AuthenticationPrincipal Jwt jwt,
+            @PageableDefault(
+                    size = 20,
+                    sort = "createdAt",
+                    direction = Sort.Direction.DESC
+            ) Pageable pageable
+    ) {
+        if (jwt == null) {
+            throw new CustomException(ErrorCode.UNAUTHORIZED);
+        }
+
+        Long userId = extractUserId(jwt);
+
+        Page<PropertySummaryResponse> response =
+                propertyService.getMyProperties(
+                        userId,
+                        pageable
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "내 매물 목록 조회가 완료되었습니다.",
                         response
                 )
         );

@@ -119,6 +119,15 @@ public class PropertyService {
         return PropertyDetailResponse.from(property);
     }
 
+    public Page<PropertySummaryResponse> getMyProperties(
+            Long userId,
+            Pageable pageable
+    ) {
+        return propertyRepository
+                .findByRegistrantIdAndDeletedAtIsNull(userId, pageable)
+                .map(PropertySummaryResponse::from);
+    }
+
     public List<PropertyMapResponse> getPropertiesInBounds(
             BigDecimal swLat,
             BigDecimal swLng,
