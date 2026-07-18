@@ -158,38 +158,6 @@ public class MeetingService {
         return MeetingResponse.from(savedMeeting);
     }
 
-    @Transactional
-    public MeetingResponse requestMeeting(
-            Long tenantId,
-            Long meetingId
-    ) {
-        User tenant = getActiveUser(tenantId);
-        LocalDateTime requestedAt = LocalDateTime.now();
-
-        Meeting meeting = meetingRepository
-                .findAvailableMeetingForUpdate(
-                        meetingId,
-                        MeetingStatus.OPEN,
-                        requestedAt
-                )
-                .orElseThrow(() ->
-                        new CustomException(
-                                ErrorCode.MEETING_NOT_AVAILABLE
-                        )
-                );
-
-        validateDifferentParticipants(
-                tenant,
-                meeting.getAgent()
-        );
-
-        meeting.request(
-                tenant,
-                requestedAt
-        );
-
-        return MeetingResponse.from(meeting);
-    }
 
     @Transactional
     public MeetingResponse confirmMeeting(
@@ -211,25 +179,6 @@ public class MeetingService {
         return MeetingResponse.from(meeting);
     }
 
-    @Transactional
-    public MeetingResponse rejectMeeting(
-            Long agentId,
-            Long meetingId
-    ) {
-        Meeting meeting = getMeetingForAgent(
-                meetingId,
-                agentId
-        );
-
-        validateStatus(
-                meeting,
-                MeetingStatus.REQUESTED
-        );
-
-        meeting.reopen();
-
-        return MeetingResponse.from(meeting);
-    }
 
     @Transactional
     public MeetingResponse withdrawMeeting(
@@ -253,42 +202,6 @@ public class MeetingService {
         );
 
         meeting.reopen();
-
-        return MeetingResponse.from(meeting);
-    }
-
-    @Transactional
-    public MeetingResponse updateMeetingSchedule(
-            Long userId,
-            Long meetingId,
-            MeetingScheduleUpdateRequest request
-    ) {
-        Meeting meeting = getAccessibleMeeting(
-                meetingId,
-                userId
-        );
-
-        validateStatus(
-                meeting,
-                MeetingStatus.CONFIRMED
-        );
-
-        boolean duplicated = meetingRepository
-                .existsConflictingMeeting(
-                        meeting.getId(),
-                        meeting.getPropertyId(),
-                        meeting.getAgent().getId(),
-                        request.getScheduledAt(),
-                        MeetingStatus.CANCELED
-                );
-
-        if (duplicated) {
-            throw new CustomException(
-                    ErrorCode.DUPLICATE_MEETING_SLOT
-            );
-        }
-
-        meeting.changeSchedule(request.getScheduledAt());
 
         return MeetingResponse.from(meeting);
     }
@@ -319,15 +232,27 @@ public class MeetingService {
         meeting.cancel();
     }
 
-    public Page<MeetingResponse> getAvailableMeetings(
+    //매물에 요청된 회의 예약 확인(중개인용)
+    public Page<MeetingResponse> getRequestedMeetings(
             Long propertyId,
+            Long UserId,
             Pageable pageable
     ) {
+
+        //매물을 등록한 중개인만 확인 가능.(아직 활성화 불가)
+//        코드 작성 필요.
+//        Property property = propertyRepository
+//                .findByIdAndDeletedAtIsNull(propertyId)
+//                .orElseThrow(() -> new CustomException(ErrorCode.PROPERTY_NOT_FOUND));
+//
+//        if (!property.getRegistrant().getId().equals(userId)) {
+//            throw new CustomException(ErrorCode.FORBIDDEN);
+//        }
+
         return meetingRepository
-                .findAllAvailableByPropertyId(
+                .findAllRequestedByPropertyId(
                         propertyId,
-                        MeetingStatus.OPEN,
-                        LocalDateTime.now(),
+                        MeetingStatus.REQUESTED,
                         pageable
                 )
                 .map(MeetingResponse::from);

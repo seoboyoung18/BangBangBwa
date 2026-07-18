@@ -159,20 +159,21 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
             @Param("userId") Long userId
     );
 
-    @EntityGraph(attributePaths = "agent")
+    @EntityGraph(attributePaths = {
+            "tenant",
+            "agent"
+    })
     @Query("""
             SELECT m
             FROM Meeting m
             WHERE m.propertyId = :propertyId
               AND m.status = :status
               AND m.deletedAt IS NULL
-              AND m.scheduledAt > :now
-            ORDER BY m.scheduledAt ASC
+            ORDER BY m.createdAt ASC
             """)
-    Page<Meeting> findAllAvailableByPropertyId(
+    Page<Meeting> findAllRequestedByPropertyId(
             @Param("propertyId") Long propertyId,
             @Param("status") MeetingStatus status,
-            @Param("now") LocalDateTime now,
             Pageable pageable
     );
 

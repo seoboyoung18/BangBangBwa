@@ -61,7 +61,7 @@ public class MeetingController {
                 );
     }
 
-    //해당 매물에 대해서 다른 임차인이 이미 회의 요청을 보내놨다면 신청 불가능하도록 함.
+    //해당 매물에 대해서 다른 임차인이 이미 회의를 확정한 시간대라면 신청 불가능하도록 함.
     @GetMapping("/properties/{propertyId}/meetings/unavailable-times")
     @Operation(summary = "매물별 회의 등록 불가능 시간 조회")
     public ResponseEntity<ApiResponse<List<LocalDateTime>>> getUnavailableMeetingTimes(
@@ -91,15 +91,17 @@ public class MeetingController {
     }
 
     //중개사가 매물의 신청된 회의들을 볼 수 있음
-    @GetMapping("/properties/{propertyId}/meetings/available")
+    @GetMapping("/properties/{propertyId}/meetings/request")
     @Operation(summary = "매물별 예약 가능 회의 조회")
-    public ResponseEntity<ApiResponse<Page<MeetingResponse>>> getAvailableMeetings(
+    public ResponseEntity<ApiResponse<Page<MeetingResponse>>> getRequestedMeetings(
             @PathVariable Long propertyId,
+            @AuthenticationPrincipal Jwt jwt,
             Pageable pageable
     ) {
         Page<MeetingResponse> response =
-                meetingService.getAvailableMeetings(
+                meetingService.getRequestedMeetings(
                         propertyId,
+                        extractUserId(jwt),
                         pageable
                 );
 
