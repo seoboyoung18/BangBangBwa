@@ -181,42 +181,21 @@ public class MeetingController {
     }
 
     //중개인이 임차인의 회의 예약을 거절 -> 어짜피 중개인이 회의 예약을 안받아주면 되므로 필요 없을 것 같음
-//    @PatchMapping("/meetings/{meetingId}/reject")
-//    @Operation(summary = "회의 예약 요청 거절")
-//    public ResponseEntity<ApiResponse<MeetingResponse>> rejectMeeting(
-//            @AuthenticationPrincipal Jwt jwt,
-//            @PathVariable Long meetingId
-//    ) {
-//        MeetingResponse response =
-//                meetingService.rejectMeeting(
-//                        extractUserId(jwt),
-//                        meetingId
-//                );
-//
-//        return ResponseEntity.ok(
-//                ApiResponse.success(
-//                        "회의 예약 요청을 거절했습니다.",
-//                        response
-//                )
-//        );
-//    }
-
-    //임차인이 확정된 회의의 취소를 요구
-    @PatchMapping("/meetings/{meetingId}/withdraw")
-    @Operation(summary = "회의 예약 요청 철회")
-    public ResponseEntity<ApiResponse<MeetingResponse>> withdrawMeeting(
+    @PatchMapping("/meetings/{meetingId}/reject")
+    @Operation(summary = "회의 예약 요청 거절")
+    public ResponseEntity<ApiResponse<MeetingResponse>> rejectMeeting(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable Long meetingId
     ) {
         MeetingResponse response =
-                meetingService.withdrawMeeting(
+                meetingService.rejectMeeting(
                         extractUserId(jwt),
                         meetingId
                 );
 
         return ResponseEntity.ok(
                 ApiResponse.success(
-                        "회의 예약 요청을 철회했습니다.",
+                        "회의 예약 요청을 거절했습니다.",
                         response
                 )
         );

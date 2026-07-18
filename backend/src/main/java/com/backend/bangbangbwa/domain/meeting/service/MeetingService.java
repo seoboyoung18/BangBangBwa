@@ -210,29 +210,24 @@ public class MeetingService {
         return MeetingResponse.from(meeting);
     }
 
-
+    //예약 거절
     @Transactional
-    public MeetingResponse withdrawMeeting(
-            Long tenantId,
+    public MeetingResponse rejectMeeting(
+            Long agentId,
             Long meetingId
     ) {
-        Meeting meeting = meetingRepository
-                .findByIdAndTenantId(
-                        meetingId,
-                        tenantId
-                )
-                .orElseThrow(() ->
-                        new CustomException(
-                                ErrorCode.MEETING_NOT_FOUND
-                        )
-                );
+
+        Meeting meeting = getMeetingForAgent(
+                meetingId,
+                agentId
+        );
 
         validateStatus(
                 meeting,
                 MeetingStatus.REQUESTED
         );
 
-        meeting.reopen();
+        meeting.reject();
 
         return MeetingResponse.from(meeting);
     }
