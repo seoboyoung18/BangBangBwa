@@ -36,6 +36,8 @@ public class MeetingController {
 
     private final MeetingService meetingService;
 
+
+    //임차인이 특정 매물의 회의 요청을 보냄
     @PostMapping("/properties/{propertyId}/meetings")
     @Operation(summary = "회의 가능 시간 등록")
     public ResponseEntity<ApiResponse<List<MeetingResponse>>> createMeetings(
@@ -59,6 +61,7 @@ public class MeetingController {
                 );
     }
 
+    //해당 매물에 대해서 다른 임차인이 이미 회의 요청을 보내놨다면 신청 불가능하도록 함.
     @GetMapping("/properties/{propertyId}/meetings/unavailable-times")
     @Operation(summary = "매물별 회의 등록 불가능 시간 조회")
     public ResponseEntity<ApiResponse<List<LocalDateTime>>> getUnavailableMeetingTimes(
@@ -87,6 +90,7 @@ public class MeetingController {
         );
     }
 
+    //중개사가 매물의 신청된 회의들을 볼 수 있음
     @GetMapping("/properties/{propertyId}/meetings/available")
     @Operation(summary = "매물별 예약 가능 회의 조회")
     public ResponseEntity<ApiResponse<Page<MeetingResponse>>> getAvailableMeetings(
@@ -107,6 +111,7 @@ public class MeetingController {
         );
     }
 
+    //중개사가 본인이 확정한 매물 회의를 조회 가능
     @GetMapping("/properties/{propertyId}/meetings")
     @Operation(summary = "공인중개사용 매물 회의 일정 조회")
     public ResponseEntity<ApiResponse<Page<MeetingResponse>>> getPropertyMeetingsForAgent(
@@ -129,26 +134,28 @@ public class MeetingController {
         );
     }
 
-    @PatchMapping("/meetings/{meetingId}/request")
-    @Operation(summary = "회의 예약 요청")
-    public ResponseEntity<ApiResponse<MeetingResponse>> requestMeeting(
-            @AuthenticationPrincipal Jwt jwt,
-            @PathVariable Long meetingId
-    ) {
-        MeetingResponse response =
-                meetingService.requestMeeting(
-                        extractUserId(jwt),
-                        meetingId
-                );
+    //정책적인 회의가 필요함.
+//    @PatchMapping("/meetings/{meetingId}/request")
+//    @Operation(summary = "회의 예약 요청")
+//    public ResponseEntity<ApiResponse<MeetingResponse>> requestMeeting(
+//            @AuthenticationPrincipal Jwt jwt,
+//            @PathVariable Long meetingId
+//    ) {
+//        MeetingResponse response =
+//                meetingService.requestMeeting(
+//                        extractUserId(jwt),
+//                        meetingId
+//                );
+//
+//        return ResponseEntity.ok(
+//                ApiResponse.success(
+//                        "회의 예약을 요청했습니다.",
+//                        response
+//                )
+//        );
+//    }
 
-        return ResponseEntity.ok(
-                ApiResponse.success(
-                        "회의 예약을 요청했습니다.",
-                        response
-                )
-        );
-    }
-
+    //중개인이 임차인의 요청을 받아드림.
     @PatchMapping("/meetings/{meetingId}/confirm")
     @Operation(summary = "회의 예약 확정")
     public ResponseEntity<ApiResponse<MeetingResponse>> confirmMeeting(
@@ -169,26 +176,28 @@ public class MeetingController {
         );
     }
 
-    @PatchMapping("/meetings/{meetingId}/reject")
-    @Operation(summary = "회의 예약 요청 거절")
-    public ResponseEntity<ApiResponse<MeetingResponse>> rejectMeeting(
-            @AuthenticationPrincipal Jwt jwt,
-            @PathVariable Long meetingId
-    ) {
-        MeetingResponse response =
-                meetingService.rejectMeeting(
-                        extractUserId(jwt),
-                        meetingId
-                );
+    //중개인이 임차인의 회의 예약을 거절 -> 어짜피 중개인이 회의 예약을 안받아주면 되므로 필요 없을 것 같음
+//    @PatchMapping("/meetings/{meetingId}/reject")
+//    @Operation(summary = "회의 예약 요청 거절")
+//    public ResponseEntity<ApiResponse<MeetingResponse>> rejectMeeting(
+//            @AuthenticationPrincipal Jwt jwt,
+//            @PathVariable Long meetingId
+//    ) {
+//        MeetingResponse response =
+//                meetingService.rejectMeeting(
+//                        extractUserId(jwt),
+//                        meetingId
+//                );
+//
+//        return ResponseEntity.ok(
+//                ApiResponse.success(
+//                        "회의 예약 요청을 거절했습니다.",
+//                        response
+//                )
+//        );
+//    }
 
-        return ResponseEntity.ok(
-                ApiResponse.success(
-                        "회의 예약 요청을 거절했습니다.",
-                        response
-                )
-        );
-    }
-
+    //임차인이 확정된 회의의 취소를 요구
     @PatchMapping("/meetings/{meetingId}/withdraw")
     @Operation(summary = "회의 예약 요청 철회")
     public ResponseEntity<ApiResponse<MeetingResponse>> withdrawMeeting(
@@ -209,27 +218,28 @@ public class MeetingController {
         );
     }
 
-    @PatchMapping("/meetings/{meetingId}/schedule")
-    @Operation(summary = "확정된 회의 일정 변경")
-    public ResponseEntity<ApiResponse<MeetingResponse>> updateMeetingSchedule(
-            @AuthenticationPrincipal Jwt jwt,
-            @PathVariable Long meetingId,
-            @Valid @RequestBody MeetingScheduleUpdateRequest request
-    ) {
-        MeetingResponse response =
-                meetingService.updateMeetingSchedule(
-                        extractUserId(jwt),
-                        meetingId,
-                        request
-                );
-
-        return ResponseEntity.ok(
-                ApiResponse.success(
-                        "회의 일정이 변경되었습니다.",
-                        response
-                )
-        );
-    }
+    //확정된 회의 일정 변경에 대한 논의가 필요.
+//    @PatchMapping("/meetings/{meetingId}/schedule")
+//    @Operation(summary = "확정된 회의 일정 변경")
+//    public ResponseEntity<ApiResponse<MeetingResponse>> updateMeetingSchedule(
+//            @AuthenticationPrincipal Jwt jwt,
+//            @PathVariable Long meetingId,
+//            @Valid @RequestBody MeetingScheduleUpdateRequest request
+//    ) {
+//        MeetingResponse response =
+//                meetingService.updateMeetingSchedule(
+//                        extractUserId(jwt),
+//                        meetingId,
+//                        request
+//                );
+//
+//        return ResponseEntity.ok(
+//                ApiResponse.success(
+//                        "회의 일정이 변경되었습니다.",
+//                        response
+//                )
+//        );
+//    }
 
     @DeleteMapping("/meetings/{meetingId}")
     @Operation(summary = "회의 취소")
