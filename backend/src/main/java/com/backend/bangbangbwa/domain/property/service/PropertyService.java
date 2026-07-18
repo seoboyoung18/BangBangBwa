@@ -4,6 +4,7 @@ import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.domain.property.dto.PropertyCreateRequest;
 import com.backend.bangbangbwa.domain.property.dto.PropertyDetailResponse;
+import com.backend.bangbangbwa.domain.property.dto.PropertyMapResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertySearchRequest;
 import com.backend.bangbangbwa.domain.property.dto.PropertySummaryResponse;
 import com.backend.bangbangbwa.domain.property.entity.Property;
@@ -18,6 +19,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+
+import java.math.BigDecimal;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -113,6 +117,19 @@ public class PropertyService {
                 );
 
         return PropertyDetailResponse.from(property);
+    }
+
+    public List<PropertyMapResponse> getPropertiesInBounds(
+            BigDecimal swLat,
+            BigDecimal swLng,
+            BigDecimal neLat,
+            BigDecimal neLng
+    ) {
+        return propertyRepository
+                .findInBounds(swLat, neLat, swLng, neLng)
+                .stream()
+                .map(PropertyMapResponse::from)
+                .toList();
     }
 
     private User getActiveUser(Long userId) {

@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 public interface PropertyRepository extends JpaRepository<Property, Long> {
@@ -35,5 +37,18 @@ public interface PropertyRepository extends JpaRepository<Property, Long> {
             @Param("minDeposit") Integer minDeposit,
             @Param("maxDeposit") Integer maxDeposit,
             Pageable pageable
+    );
+
+    @Query("""
+            SELECT p FROM Property p
+            WHERE p.deletedAt IS NULL
+              AND p.latitude BETWEEN :swLat AND :neLat
+              AND p.longitude BETWEEN :swLng AND :neLng
+            """)
+    List<Property> findInBounds(
+            @Param("swLat") BigDecimal swLat,
+            @Param("neLat") BigDecimal neLat,
+            @Param("swLng") BigDecimal swLng,
+            @Param("neLng") BigDecimal neLng
     );
 }

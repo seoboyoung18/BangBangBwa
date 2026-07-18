@@ -3,6 +3,7 @@ package com.backend.bangbangbwa.controller;
 import com.backend.bangbangbwa.common.response.ApiResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertyCreateRequest;
 import com.backend.bangbangbwa.domain.property.dto.PropertyDetailResponse;
+import com.backend.bangbangbwa.domain.property.dto.PropertyMapResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertySearchRequest;
 import com.backend.bangbangbwa.domain.property.dto.PropertySummaryResponse;
 import com.backend.bangbangbwa.domain.property.service.PropertyService;
@@ -16,6 +17,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+
+import java.math.BigDecimal;
+import java.util.List;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
@@ -83,9 +87,37 @@ public class PropertyController {
     }
 
     /**
+     * 매물 지도 조회
+     */
+    @GetMapping("/map")
+    @Operation(summary = "매물 지도 조회", description = "지도 영역(남서·북동 좌표) 안의 매물을 조회합니다")
+    public ResponseEntity<ApiResponse<List<PropertyMapResponse>>>
+    getPropertiesInBounds(
+            @RequestParam BigDecimal swLat,
+            @RequestParam BigDecimal swLng,
+            @RequestParam BigDecimal neLat,
+            @RequestParam BigDecimal neLng
+    ) {
+        List<PropertyMapResponse> response =
+                propertyService.getPropertiesInBounds(
+                        swLat,
+                        swLng,
+                        neLat,
+                        neLng
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "매물 지도 조회가 완료되었습니다.",
+                        response
+                )
+        );
+    }
+
+    /**
      * 매물 상세 조회
      */
-    @GetMapping("/{propertyId}")
+    @GetMapping("/{propertyId:\\d+}")
     @Operation(summary = "매물 상세 조회", description = "매물 상세 정보를 조회합니다")
     public ResponseEntity<ApiResponse<PropertyDetailResponse>>
     getProperty(
