@@ -22,6 +22,7 @@ public class PropertySummaryResponse {
 
     private String sigungu;
     private String dong;
+    private String complexName;
     private Double area;
     private Integer floor;
     private Integer totalFloor;
@@ -38,6 +39,7 @@ public class PropertySummaryResponse {
                 property.getMonthlyRent(),
                 property.getSigungu(),
                 property.getDong(),
+                property.getComplexName(),
                 property.getArea(),
                 property.getFloor(),
                 property.getTotalFloor(),

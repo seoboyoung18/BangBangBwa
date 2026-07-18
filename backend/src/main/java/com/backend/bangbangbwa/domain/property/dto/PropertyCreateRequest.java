@@ -1,5 +1,7 @@
 package com.backend.bangbangbwa.domain.property.dto;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -46,6 +48,16 @@ public class PropertyCreateRequest {
 
     @Size(max = 50, message = "지번은 50자 이하여야 합니다.")
     private String lotNumber;
+
+    @Size(max = 255, message = "도로명주소는 255자 이하여야 합니다.")
+    private String roadAddress;
+
+    @Size(max = 100, message = "단지명은 100자 이하여야 합니다.")
+    private String complexName;
+
+    @Min(value = 1900, message = "건축년도는 1900 이상이어야 합니다.")
+    @Max(value = 2100, message = "건축년도는 2100 이하여야 합니다.")
+    private Integer builtYear;
 
     private BigDecimal latitude;
 

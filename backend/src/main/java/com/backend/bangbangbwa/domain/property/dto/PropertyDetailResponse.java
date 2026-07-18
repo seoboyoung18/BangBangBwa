@@ -29,6 +29,9 @@ public class PropertyDetailResponse {
     private String sigungu;
     private String dong;
     private String lotNumber;
+    private String roadAddress;
+    private String complexName;
+    private Integer builtYear;
     private BigDecimal latitude;
     private BigDecimal longitude;
     private Double area;
@@ -51,6 +54,9 @@ public class PropertyDetailResponse {
                 property.getSigungu(),
                 property.getDong(),
                 property.getLotNumber(),
+                property.getRoadAddress(),
+                property.getComplexName(),
+                property.getBuiltYear(),
                 property.getLatitude(),
                 property.getLongitude(),
                 property.getArea(),

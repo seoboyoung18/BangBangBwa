@@ -49,6 +49,15 @@ public class Property {
     @Column(name = "lot_number", length = 50)
     private String lotNumber;
 
+    @Column(name = "road_address", length = 255)
+    private String roadAddress;
+
+    @Column(name = "complex_name", length = 100)
+    private String complexName;
+
+    @Column(name = "built_year")
+    private Integer builtYear;
+
     @Column(precision = 10, scale = 8)
     private BigDecimal latitude;
 
@@ -104,6 +113,9 @@ public class Property {
             String sigungu,
             String dong,
             String lotNumber,
+            String roadAddress,
+            String complexName,
+            Integer builtYear,
             BigDecimal latitude,
             BigDecimal longitude,
             Integer deposit,
@@ -121,6 +133,9 @@ public class Property {
         this.sigungu = sigungu;
         this.dong = dong;
         this.lotNumber = lotNumber;
+        this.roadAddress = roadAddress;
+        this.complexName = complexName;
+        this.builtYear = builtYear;
         this.latitude = latitude;
         this.longitude = longitude;
         this.deposit = deposit;
