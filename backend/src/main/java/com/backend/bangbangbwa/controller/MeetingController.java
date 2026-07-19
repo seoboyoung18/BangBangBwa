@@ -224,7 +224,7 @@ public class MeetingController {
 //        );
 //    }
 
-    @DeleteMapping("/meetings/{meetingId}")
+    @DeleteMapping("/meetings/{meetingId}/cancel")
     @Operation(summary = "회의 취소")
     public ResponseEntity<ApiResponse<Void>> cancelMeeting(
             @AuthenticationPrincipal Jwt jwt,

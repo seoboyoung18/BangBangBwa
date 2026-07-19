@@ -4,7 +4,6 @@ import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.domain.meeting.dto.MeetingCreateRequest;
 import com.backend.bangbangbwa.domain.meeting.dto.MeetingResponse;
-import com.backend.bangbangbwa.domain.meeting.dto.MeetingScheduleUpdateRequest;
 import com.backend.bangbangbwa.domain.meeting.entity.Meeting;
 import com.backend.bangbangbwa.domain.meeting.entity.MeetingStatus;
 import com.backend.bangbangbwa.domain.meeting.repository.MeetingRepository;
@@ -17,10 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.LinkedHashSet;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -232,6 +229,7 @@ public class MeetingService {
         return MeetingResponse.from(meeting);
     }
 
+    //취소인데 확정된 회의 취소 & 확정되지 않은 회의 취소. 두개로 나눠야 할 수도 있음.
     @Transactional
     public void cancelMeeting(
             Long userId,
@@ -241,21 +239,24 @@ public class MeetingService {
                 meetingId,
                 userId
         );
+        switch (meeting.getStatus()) {
+            case REQUESTED -> {
+                meeting.cancel();
+            }
 
-        if (meeting.getStatus() == MeetingStatus.CANCELED) {
-            throw new CustomException(
+            case CONFIRMED -> {
+                validateCancellationDeadline(meeting);
+                meeting.cancel();
+            }
+
+            case CANCELED -> throw new CustomException(
                     ErrorCode.MEETING_ALREADY_CANCELED
             );
-        }
 
-        if (meeting.getStatus() == MeetingStatus.REQUESTED) {
-            throw new CustomException(
+            case REJECTED, OPEN -> throw new CustomException(
                     ErrorCode.INVALID_MEETING_STATUS
             );
         }
-
-        validateCancellationDeadline(meeting);
-        meeting.cancel();
     }
 
     //매물에 요청된 회의 예약 확인(중개인용)
@@ -304,7 +305,7 @@ public class MeetingService {
                         agentId,
                         from,
                         to,
-                        MeetingStatus.CANCELED
+                        MeetingStatus.CONFIRMED
                 );
     }
 
@@ -396,17 +397,6 @@ public class MeetingService {
                                 ErrorCode.USER_NOT_FOUND
                         )
                 );
-    }
-
-    private void validateDifferentParticipants(
-            User tenant,
-            User agent
-    ) {
-        if (tenant.getId().equals(agent.getId())) {
-            throw new CustomException(
-                    ErrorCode.MEETING_SAME_PARTICIPANT
-            );
-        }
     }
 
     private void validateStatus(
