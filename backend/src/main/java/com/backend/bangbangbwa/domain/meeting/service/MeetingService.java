@@ -3,6 +3,7 @@ package com.backend.bangbangbwa.domain.meeting.service;
 import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.domain.meeting.dto.MeetingCreateRequest;
+import com.backend.bangbangbwa.domain.meeting.dto.MeetingPreferredTimesUpdateRequest;
 import com.backend.bangbangbwa.domain.meeting.dto.MeetingResponse;
 import com.backend.bangbangbwa.domain.meeting.entity.Meeting;
 import com.backend.bangbangbwa.domain.meeting.entity.MeetingStatus;
@@ -153,6 +154,46 @@ public class MeetingService {
                 meetingRepository.save(meeting);
 
         return MeetingResponse.from(savedMeeting);
+    }
+
+    @Transactional
+    public MeetingResponse updatePreferredTimes(
+            Long tenantId,
+            Long meetingId,
+            MeetingPreferredTimesUpdateRequest request
+    ) {
+        Meeting meeting = meetingRepository
+                .findByIdAndTenantId(
+                        meetingId,
+                        tenantId
+                )
+                .orElseThrow(() ->
+                        new CustomException(
+                                ErrorCode.MEETING_NOT_FOUND
+                        )
+                );
+
+        validateStatus(
+                meeting,
+                MeetingStatus.REQUESTED
+        );
+
+        List<LocalDateTime> preferredTimes =
+                request.getPreferredTimes();
+
+        validatePreferredTimes(preferredTimes);
+
+        meeting.updatePreferredTimes(
+                preferredTimes.get(0),
+                preferredTimes.size() >= 2
+                        ? preferredTimes.get(1)
+                        : null,
+                preferredTimes.size() >= 3
+                        ? preferredTimes.get(2)
+                        : null
+        );
+
+        return MeetingResponse.from(meeting);
     }
 
 
@@ -407,6 +448,50 @@ public class MeetingService {
             throw new CustomException(
                     ErrorCode.INVALID_MEETING_STATUS
             );
+        }
+    }
+
+    private void validatePreferredTimes(
+            List<LocalDateTime> preferredTimes
+    ) {
+        if (preferredTimes == null
+                || preferredTimes.isEmpty()
+                || preferredTimes.size() > 3) {
+            throw new CustomException(
+                    ErrorCode.INVALID_REQUEST
+            );
+        }
+
+        if (new HashSet<>(preferredTimes).size()
+                != preferredTimes.size()) {
+            throw new CustomException(
+                    ErrorCode.DUPLICATE_PREFERRED_TIME
+            );
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+
+        for (LocalDateTime preferredAt : preferredTimes) {
+            if (preferredAt == null
+                    || !preferredAt.isAfter(now)) {
+                throw new CustomException(
+                        ErrorCode.INVALID_MEETING_DATE
+                );
+            }
+
+            boolean validMinute =
+                    preferredAt.getMinute() == 0
+                            || preferredAt.getMinute() == 30;
+
+            boolean validSecond =
+                    preferredAt.getSecond() == 0
+                            && preferredAt.getNano() == 0;
+
+            if (!validMinute || !validSecond) {
+                throw new CustomException(
+                        ErrorCode.INVALID_MEETING_TIME_SLOT
+                );
+            }
         }
     }
 

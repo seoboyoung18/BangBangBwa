@@ -2,8 +2,8 @@ package com.backend.bangbangbwa.controller;
 
 import com.backend.bangbangbwa.common.response.ApiResponse;
 import com.backend.bangbangbwa.domain.meeting.dto.MeetingCreateRequest;
+import com.backend.bangbangbwa.domain.meeting.dto.MeetingPreferredTimesUpdateRequest;
 import com.backend.bangbangbwa.domain.meeting.dto.MeetingResponse;
-import com.backend.bangbangbwa.domain.meeting.dto.MeetingScheduleUpdateRequest;
 import com.backend.bangbangbwa.domain.meeting.service.MeetingService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -201,28 +201,27 @@ public class MeetingController {
         );
     }
 
-    //확정된 회의 일정 변경에 대한 논의가 필요.
-//    @PatchMapping("/meetings/{meetingId}/schedule")
-//    @Operation(summary = "확정된 회의 일정 변경")
-//    public ResponseEntity<ApiResponse<MeetingResponse>> updateMeetingSchedule(
-//            @AuthenticationPrincipal Jwt jwt,
-//            @PathVariable Long meetingId,
-//            @Valid @RequestBody MeetingScheduleUpdateRequest request
-//    ) {
-//        MeetingResponse response =
-//                meetingService.updateMeetingSchedule(
-//                        extractUserId(jwt),
-//                        meetingId,
-//                        request
-//                );
-//
-//        return ResponseEntity.ok(
-//                ApiResponse.success(
-//                        "회의 일정이 변경되었습니다.",
-//                        response
-//                )
-//        );
-//    }
+    @PatchMapping("/meetings/{meetingId}/preferred-times")
+    @Operation(summary = "희망 회의 시간 수정")
+    public ResponseEntity<ApiResponse<MeetingResponse>> updatePreferredTimes(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long meetingId,
+            @Valid @RequestBody MeetingPreferredTimesUpdateRequest request
+    ) {
+        MeetingResponse response =
+                meetingService.updatePreferredTimes(
+                        extractUserId(jwt),
+                        meetingId,
+                        request
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "희망 회의 시간이 수정되었습니다.",
+                        response
+                )
+        );
+    }
 
     @DeleteMapping("/meetings/{meetingId}/cancel")
     @Operation(summary = "회의 취소")

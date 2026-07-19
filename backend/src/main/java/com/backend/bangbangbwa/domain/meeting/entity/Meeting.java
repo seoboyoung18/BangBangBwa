@@ -107,8 +107,14 @@ public class Meeting {
         this.status = MeetingStatus.REJECTED;
     }
 
-    public void changeSchedule(LocalDateTime scheduledAt) {
-        this.scheduledAt = scheduledAt;
+    public void updatePreferredTimes(
+            LocalDateTime preferredAt1,
+            LocalDateTime preferredAt2,
+            LocalDateTime preferredAt3
+    ) {
+        this.preferredAt1 = preferredAt1;
+        this.preferredAt2 = preferredAt2;
+        this.preferredAt3 = preferredAt3;
     }
 
     public void cancel() {
