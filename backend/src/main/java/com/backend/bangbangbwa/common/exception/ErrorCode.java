@@ -27,6 +27,18 @@ public enum ErrorCode {
     INVALID_ROOM_TYPE(400, "유효하지 않은 방 종류입니다."),
     MONTHLY_RENT_REQUIRED(400, "월세는 필수입니다."),
 
+    // Meeting
+    MEETING_NOT_FOUND(404, "회의 예약을 찾을 수 없습니다."),
+    MEETING_REQUEST_ALREADY_EXISTS(409, "해당 매물에 진행 중인 회의 요청이 이미 존재합니다."),
+    MEETING_SCHEDULE_CONFLICT(409, "해당 시간에는 이미 확정된 회의가 있습니다."),
+    MEETING_ALREADY_CANCELED(409, "이미 취소된 회의 예약입니다."),
+    MEETING_CANCEL_DEADLINE_PASSED(400, "회의 시작 3시간 전까지만 예약을 취소할 수 있습니다."),
+    MEETING_SAME_PARTICIPANT(400, "임차인과 공인중개사는 동일한 사용자일 수 없습니다."),
+    INVALID_MEETING_DATE(400, "회의 일시는 현재 시간 이후여야 합니다."),
+    INVALID_MEETING_STATUS(409, "현재 회의 상태에서는 요청한 작업을 수행할 수 없습니다."),
+    DUPLICATE_PREFERRED_TIME(400, "희망 회의 시간은 중복될 수 없습니다."),
+    INVALID_MEETING_TIME_SLOT(400, "회의 시간은 정각 또는 30분 단위여야 합니다."),
+
     // Common
     INVALID_REQUEST(400, "잘못된 요청입니다."),
     INTERNAL_SERVER_ERROR(500, "서버 내부 오류가 발생했습니다.");
