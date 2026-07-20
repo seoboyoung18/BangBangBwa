@@ -8,6 +8,7 @@ import com.backend.bangbangbwa.domain.session.dto.SessionJoinResponse;
 import com.backend.bangbangbwa.domain.session.dto.SessionLeaveResponse;
 import com.backend.bangbangbwa.domain.session.entity.RtcSession;
 import com.backend.bangbangbwa.domain.session.repository.SessionRepository;
+import com.backend.bangbangbwa.domain.session.signaling.SignalHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,7 @@ public class SessionService {
 
     private final SessionRepository sessionRepository;
     private final MeetingRepository meetingRepository;
+    private final SignalHandler signalHandler;
 
     /**
      * 프론트엔드 RTC 페이지 주소
@@ -120,7 +122,7 @@ public class SessionService {
 
         return SessionJoinResponse.from(
                 session,
-                signalingUrl
+                createSignalingUrl(session, currentUserId)
         );
     }
 
@@ -177,6 +179,7 @@ public class SessionService {
         );
 
         session.end();
+        signalHandler.closeRoom(session.getRoomToken());
 
         /*
          * JPA 변경 감지로 UPDATE가 실행됩니다.
@@ -231,6 +234,14 @@ public class SessionService {
             Long currentUserId
     ) {
         validateMeetingParticipant(meeting, currentUserId);
+    }
+
+    private String createSignalingUrl(RtcSession session, Long currentUserId) {
+        return signalingUrl
+                + "?roomToken="
+                + session.getRoomToken()
+                + "&userId="
+                + currentUserId;
     }
 
     private String createJoinUrl(RtcSession session) {
