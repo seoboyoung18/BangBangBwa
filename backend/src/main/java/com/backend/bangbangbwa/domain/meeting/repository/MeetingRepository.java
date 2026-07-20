@@ -166,4 +166,10 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
             @Param("userId") Long userId,
             Pageable pageable
     );
+
+    boolean existsByPropertyIdAndScheduledAtInAndStatusAndDeletedAtIsNull(
+            Long propertyId,
+            Collection<LocalDateTime> scheduledTimes,
+            MeetingStatus status
+    );
 }

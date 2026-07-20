@@ -37,8 +37,6 @@ public class MeetingService {
             Long propertyId,
             MeetingCreateRequest request
     ) {
-
-        // 임차인 조회 -> jwt에서 뽑아낸 ID로 임차인이 실제로 있는지 확인하는 코드.
         User tenant = userRepository
                 .findByIdAndDeletedAtIsNull(tenantId)
                 .orElseThrow(() ->
@@ -47,7 +45,6 @@ public class MeetingService {
                         )
                 );
 
-        // 매물 조회
         Property property = propertyRepository
                 .findByIdAndDeletedAtIsNull(propertyId)
                 .orElseThrow(() ->
@@ -56,59 +53,47 @@ public class MeetingService {
                         )
                 );
 
-        // 매물 등록자를 담당 중개사로 지정 -> 위의 코드와 비슷한 문제.
-        User agent = property.getRegistrant();
+        Long agentId = property.getRegistrant().getId();
 
-        if (tenant.getId().equals(agent.getId())) {
+        if (tenant.getId().equals(agentId)) {
             throw new CustomException(
                     ErrorCode.MEETING_SAME_PARTICIPANT
             );
         }
 
-        // 요청한 회의 시간이 유효한지 검증.
         List<LocalDateTime> preferredTimes =
                 request.getPreferredTimes();
 
-        if (preferredTimes == null
-                || preferredTimes.isEmpty()
-                || preferredTimes.size() > 3) {
-            throw new CustomException(
-                    ErrorCode.INVALID_REQUEST
-            );
-        }
+        // 기존에 만들어둔 공통 검증 메서드 사용
+        validatePreferredTimes(preferredTimes);
 
-        // 희망 시간 중복 확인 : 각 요청 시간이 서로 달라야 함.
-        if (new HashSet<>(preferredTimes).size()
-                != preferredTimes.size()) {
-            throw new CustomException(
-                    ErrorCode.DUPLICATE_PREFERRED_TIME
-            );
-        }
-
-        LocalDateTime now = LocalDateTime.now();
-
-        // 미래 시간 및 30분 단위 확인
-        for (LocalDateTime preferredAt : preferredTimes) {
-            if (preferredAt == null
-                    || !preferredAt.isAfter(now)) {
-                throw new CustomException(
-                        ErrorCode.INVALID_MEETING_DATE
+        /*
+         * confirmMeeting()과 같은 중개인 행을 잠근다.
+         *
+         * 이 락을 획득한 이후에 확정 일정 충돌 여부를 조회해야
+         * 생성과 확정이 동시에 실행되는 경우를 제어할 수 있다.
+         */
+        User agent = userRepository
+                .findAgentForScheduleUpdate(agentId)
+                .orElseThrow(() ->
+                        new CustomException(
+                                ErrorCode.USER_NOT_FOUND
+                        )
                 );
-            }
 
-            boolean validMinute =
-                    preferredAt.getMinute() == 0
-                            || preferredAt.getMinute() == 30;
+        // 해당 매물에 이미 확정된 시간이 있는지 확인
+        boolean confirmedTimeExists =
+                meetingRepository
+                        .existsByPropertyIdAndScheduledAtInAndStatusAndDeletedAtIsNull(
+                                propertyId,
+                                preferredTimes,
+                                MeetingStatus.CONFIRMED
+                        );
 
-            boolean validSecond =
-                    preferredAt.getSecond() == 0
-                            && preferredAt.getNano() == 0;
-
-            if (!validMinute || !validSecond) {
-                throw new CustomException(
-                        ErrorCode.INVALID_MEETING_TIME_SLOT
-                );
-            }
+        if (confirmedTimeExists) {
+            throw new CustomException(
+                    ErrorCode.MEETING_SCHEDULE_CONFLICT
+            );
         }
 
         // 같은 임차인의 동일 매물 활성 요청 확인
@@ -129,7 +114,6 @@ public class MeetingService {
             );
         }
 
-        // 리스트 순서를 1·2·3순위로 변환
         LocalDateTime preferredAt1 =
                 preferredTimes.get(0);
 
@@ -143,7 +127,6 @@ public class MeetingService {
                         ? preferredTimes.get(2)
                         : null;
 
-        // 예약 요청 생성
         Meeting meeting = Meeting.builder()
                 .propertyId(propertyId)
                 .tenant(tenant)
@@ -165,6 +148,25 @@ public class MeetingService {
             Long meetingId,
             MeetingPreferredTimesUpdateRequest request
     ) {
+        List<LocalDateTime> preferredTimes =
+                request.getPreferredTimes();
+
+        // DB 락을 잡기 전에 요청값부터 검증
+        validatePreferredTimes(preferredTimes);
+
+        // 1. 중개인 User 락
+        userRepository
+                .findAgentForMeetingScheduleUpdate(
+                        meetingId,
+                        tenantId
+                )
+                .orElseThrow(() ->
+                        new CustomException(
+                                ErrorCode.MEETING_NOT_FOUND
+                        )
+                );
+
+        // 2. Meeting 락
         Meeting meeting = meetingRepository
                 .findByIdAndTenantId(
                         meetingId,
@@ -181,10 +183,20 @@ public class MeetingService {
                 MeetingStatus.REQUESTED
         );
 
-        List<LocalDateTime> preferredTimes =
-                request.getPreferredTimes();
+        // 수정하려는 시간 중 이미 확정된 시간이 있는지 확인
+        boolean confirmedTimeExists =
+                meetingRepository
+                        .existsByPropertyIdAndScheduledAtInAndStatusAndDeletedAtIsNull(
+                                meeting.getPropertyId(),
+                                preferredTimes,
+                                MeetingStatus.CONFIRMED
+                        );
 
-        validatePreferredTimes(preferredTimes);
+        if (confirmedTimeExists) {
+            throw new CustomException(
+                    ErrorCode.MEETING_SCHEDULE_CONFLICT
+            );
+        }
 
         meeting.updatePreferredTimes(
                 preferredTimes.get(0),
@@ -206,6 +218,17 @@ public class MeetingService {
             Long meetingId,
             int preferredRank
     ) {
+
+        User agent = userRepository
+                .findAgentForScheduleUpdate(agentId)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.USER_NOT_FOUND)
+                );
+
+        if (!agent.isAgent()) {
+            throw new CustomException(ErrorCode.PROPERTY_ACCESS_DENIED);
+        }
+
         Meeting meeting = getMeetingForAgent(
                 meetingId,
                 agentId
