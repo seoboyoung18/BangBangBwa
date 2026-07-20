@@ -39,6 +39,11 @@ public enum ErrorCode {
     DUPLICATE_PREFERRED_TIME(400, "희망 회의 시간은 중복될 수 없습니다."),
     INVALID_MEETING_TIME_SLOT(400, "회의 시간은 정각 또는 30분 단위여야 합니다."),
 
+    SESSION_NOT_FOUND(404, "존재하지 않는 RTC 세션입니다."),
+    SESSION_ACCESS_DENIED(403, "해당 RTC 세션에 접근할 권한이 없습니다."),
+    SESSION_ALREADY_ENDED(409, "이미 종료된 RTC 세션입니다."),
+
+
     // Common
     INVALID_REQUEST(400, "잘못된 요청입니다."),
     INTERNAL_SERVER_ERROR(500, "서버 내부 오류가 발생했습니다.");
