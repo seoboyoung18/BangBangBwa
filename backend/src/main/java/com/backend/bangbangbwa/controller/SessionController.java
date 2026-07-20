@@ -1,16 +1,17 @@
-package com.backend.bangbangbwa.domain.session.controller;
+package com.backend.bangbangbwa.controller;
 
+import com.backend.bangbangbwa.common.exception.CustomException;
+import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.common.response.ApiResponse;
 import com.backend.bangbangbwa.domain.session.dto.SessionCreateResponse;
 import com.backend.bangbangbwa.domain.session.dto.SessionEndResponse;
 import com.backend.bangbangbwa.domain.session.dto.SessionJoinResponse;
 import com.backend.bangbangbwa.domain.session.dto.SessionLeaveResponse;
 import com.backend.bangbangbwa.domain.session.service.SessionService;
-import com.backend.bangbangbwa.global.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -21,17 +22,19 @@ public class SessionController {
     private final SessionService sessionService;
 
     /**
-     * RTC 세션 만들기
+     * RTC 세션 생성
      */
     @PostMapping("/meetings/{meetingId}/session")
     public ResponseEntity<ApiResponse<SessionCreateResponse>> createSession(
-            @PathVariable Long meetingId,
-            @AuthenticationPrincipal CustomUserDetails userDetails
+            @PathVariable("meetingId") Long meetingId,
+            Authentication authentication
     ) {
+        Long userId = getCurrentUserId(authentication);
+
         SessionCreateResponse response =
                 sessionService.createSession(
                         meetingId,
-                        userDetails.getUserId()
+                        userId
                 );
 
         return ResponseEntity
@@ -49,13 +52,15 @@ public class SessionController {
      */
     @PostMapping("/sessions/{sessionId}/join")
     public ResponseEntity<ApiResponse<SessionJoinResponse>> joinSession(
-            @PathVariable Long sessionId,
-            @AuthenticationPrincipal CustomUserDetails userDetails
+            @PathVariable("sessionId") Long sessionId,
+            Authentication authentication
     ) {
+        Long userId = getCurrentUserId(authentication);
+
         SessionJoinResponse response =
                 sessionService.joinSession(
                         sessionId,
-                        userDetails.getUserId()
+                        userId
                 );
 
         return ResponseEntity.ok(
@@ -71,13 +76,15 @@ public class SessionController {
      */
     @PostMapping("/sessions/{sessionId}/leave")
     public ResponseEntity<ApiResponse<SessionLeaveResponse>> leaveSession(
-            @PathVariable Long sessionId,
-            @AuthenticationPrincipal CustomUserDetails userDetails
+            @PathVariable("sessionId") Long sessionId,
+            Authentication authentication
     ) {
+        Long userId = getCurrentUserId(authentication);
+
         SessionLeaveResponse response =
                 sessionService.leaveSession(
                         sessionId,
-                        userDetails.getUserId()
+                        userId
                 );
 
         return ResponseEntity.ok(
@@ -93,13 +100,15 @@ public class SessionController {
      */
     @PatchMapping("/sessions/{sessionId}/end")
     public ResponseEntity<ApiResponse<SessionEndResponse>> endSession(
-            @PathVariable Long sessionId,
-            @AuthenticationPrincipal CustomUserDetails userDetails
+            @PathVariable("sessionId") Long sessionId,
+            Authentication authentication
     ) {
+        Long userId = getCurrentUserId(authentication);
+
         SessionEndResponse response =
                 sessionService.endSession(
                         sessionId,
-                        userDetails.getUserId()
+                        userId
                 );
 
         return ResponseEntity.ok(
@@ -108,5 +117,19 @@ public class SessionController {
                         response
                 )
         );
+    }
+
+    private Long getCurrentUserId(Authentication authentication) {
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || authentication.getName() == null) {
+            throw new CustomException(ErrorCode.UNAUTHORIZED);
+        }
+
+        try {
+            return Long.valueOf(authentication.getName());
+        } catch (NumberFormatException exception) {
+            throw new CustomException(ErrorCode.INVALID_ACCESS_TOKEN);
+        }
     }
 }
