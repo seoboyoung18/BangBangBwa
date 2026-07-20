@@ -1,6 +1,9 @@
 package com.backend.bangbangbwa.domain.session.signaling;
 
+import com.backend.bangbangbwa.common.exception.CustomException;
+import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.domain.meeting.entity.Meeting;
+import com.backend.bangbangbwa.domain.meeting.entity.MeetingStatus;
 import com.backend.bangbangbwa.domain.session.entity.RtcSession;
 import com.backend.bangbangbwa.domain.session.repository.SessionRepository;
 import lombok.RequiredArgsConstructor;
@@ -15,19 +18,24 @@ public class SignalingAccessService {
     private final SessionRepository sessionRepository;
 
     public void validateAccess(String roomToken, Long userId) {
-        RtcSession rtcSession = sessionRepository.findByRoomToken(roomToken)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 RTC 방입니다."));
+        RtcSession rtcSession = sessionRepository
+                .findByRoomToken(roomToken)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.SESSION_NOT_FOUND)
+                );
 
         if (rtcSession.isEnded()) {
-            throw new IllegalStateException("이미 종료된 RTC 세션입니다.");
+            throw new CustomException(ErrorCode.SESSION_ALREADY_ENDED);
         }
 
         Meeting meeting = rtcSession.getMeeting();
-        Long tenantId = meeting.getTenant().getUserId();
-        Long agentId = meeting.getAgent().getUserId();
 
-        if (!tenantId.equals(userId) && !agentId.equals(userId)) {
-            throw new SecurityException("해당 RTC 세션에 접근할 권한이 없습니다.");
+        if (meeting.getStatus() != MeetingStatus.CONFIRMED) {
+            throw new CustomException(ErrorCode.INVALID_MEETING_STATUS);
+        }
+
+        if (!meeting.isParticipant(userId)) {
+            throw new CustomException(ErrorCode.SESSION_ACCESS_DENIED);
         }
     }
 }

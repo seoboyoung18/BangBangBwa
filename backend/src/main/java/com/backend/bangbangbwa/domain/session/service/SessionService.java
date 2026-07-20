@@ -1,6 +1,9 @@
 package com.backend.bangbangbwa.domain.session.service;
 
+import com.backend.bangbangbwa.common.exception.CustomException;
+import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.domain.meeting.entity.Meeting;
+import com.backend.bangbangbwa.domain.meeting.entity.MeetingStatus;
 import com.backend.bangbangbwa.domain.meeting.repository.MeetingRepository;
 import com.backend.bangbangbwa.domain.session.dto.SessionCreateResponse;
 import com.backend.bangbangbwa.domain.session.dto.SessionEndResponse;
@@ -26,64 +29,51 @@ public class SessionService {
     private final MeetingRepository meetingRepository;
     private final SignalHandler signalHandler;
 
-    /**
-     * 프론트엔드 RTC 페이지 주소
-     *
-     * 예:
-     * http://localhost:5173/rtc
-     */
     @Value("${app.rtc.join-base-url}")
     private String joinBaseUrl;
 
-    /**
-     * WebSocket 시그널링 서버 주소
-     *
-     * 예:
-     * ws://localhost:8080/ws/signaling
-     */
     @Value("${app.rtc.signaling-url}")
     private String signalingUrl;
 
-    /**
-     * RTC 세션 만들기
-     *
-     * POST /api/meetings/{meetingId}/session
-     */
     @Transactional
     public SessionCreateResponse createSession(
             Long meetingId,
             Long currentUserId
     ) {
-        Meeting meeting = meetingRepository.findById(meetingId)
+        /*
+         * Meeting 행에 비관적 락을 걸어 같은 Meeting에 대한
+         * 동시 세션 생성 요청을 직렬화합니다.
+         */
+        Meeting meeting = meetingRepository
+                .findAccessibleMeeting(meetingId, currentUserId)
                 .orElseThrow(() ->
-                        new IllegalArgumentException("존재하지 않는 미팅입니다.")
+                        new CustomException(ErrorCode.MEETING_NOT_FOUND)
                 );
 
-        validateMeetingParticipant(meeting, currentUserId);
+        validateConfirmedMeeting(meeting);
 
         RtcSession existingSession = sessionRepository
-                .findByMeeting_MeetingId(meetingId)
+                .findByMeeting_Id(meetingId)
                 .orElse(null);
 
-        /*
-         * 같은 미팅에 대해 세션 생성 API가 여러 번 호출되더라도
-         * 기존 세션 정보를 반환합니다.
-         */
+        // 같은 Meeting에 대한 재요청은 기존 세션을 반환합니다.
         if (existingSession != null) {
+            if (existingSession.isEnded()) {
+                throw new CustomException(ErrorCode.SESSION_ALREADY_ENDED);
+            }
+
             return SessionCreateResponse.from(
                     existingSession,
                     createJoinUrl(existingSession)
             );
         }
 
-        String roomToken = UUID.randomUUID().toString();
-
-        RtcSession rtcSession = RtcSession.create(
-                meeting,
-                roomToken
+        RtcSession savedSession = sessionRepository.save(
+                RtcSession.create(
+                        meeting,
+                        UUID.randomUUID().toString()
+                )
         );
-
-        RtcSession savedSession = sessionRepository.save(rtcSession);
 
         return SessionCreateResponse.from(
                 savedSession,
@@ -91,33 +81,21 @@ public class SessionService {
         );
     }
 
-    /**
-     * RTC 세션 입장
-     *
-     * POST /api/sessions/{sessionId}/join
-     */
     @Transactional
     public SessionJoinResponse joinSession(
             Long sessionId,
             Long currentUserId
     ) {
-        RtcSession session = getSession(sessionId);
+        RtcSession session = getSessionForUpdate(sessionId);
+        Meeting meeting = session.getMeeting();
 
-        validateMeetingParticipant(
-                session.getMeeting(),
-                currentUserId
-        );
+        validateParticipant(meeting, currentUserId);
+        validateConfirmedMeeting(meeting);
 
         if (session.isEnded()) {
-            throw new IllegalStateException(
-                    "이미 종료된 RTC 세션에는 입장할 수 없습니다."
-            );
+            throw new CustomException(ErrorCode.SESSION_ALREADY_ENDED);
         }
 
-        /*
-         * 최초 참여자가 입장하는 시점에 ACTIVE 상태로 변경하고
-         * started_at을 기록합니다.
-         */
         session.start();
 
         return SessionJoinResponse.from(
@@ -126,32 +104,20 @@ public class SessionService {
         );
     }
 
-    /**
-     * RTC 세션 퇴장
-     *
-     * POST /api/sessions/{sessionId}/leave
-     *
-     * 현재 ERD에는 참여자별 입장/퇴장 상태가 없으므로
-     * DB에는 별도의 변경사항을 저장하지 않습니다.
-     *
-     * 실제 WebSocket 연결 종료와 상대방 알림은
-     * WebSocket Disconnect 이벤트에서 처리할 수 있습니다.
-     */
     public SessionLeaveResponse leaveSession(
             Long sessionId,
             Long currentUserId
     ) {
-        RtcSession session = getSession(sessionId);
+        RtcSession session = sessionRepository
+                .findById(sessionId)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.SESSION_NOT_FOUND)
+                );
 
-        validateMeetingParticipant(
-                session.getMeeting(),
-                currentUserId
-        );
+        validateParticipant(session.getMeeting(), currentUserId);
 
         if (session.isEnded()) {
-            throw new IllegalStateException(
-                    "이미 종료된 RTC 세션입니다."
-            );
+            throw new CustomException(ErrorCode.SESSION_ALREADY_ENDED);
         }
 
         return SessionLeaveResponse.builder()
@@ -161,82 +127,49 @@ public class SessionService {
                 .build();
     }
 
-    /**
-     * RTC 세션 종료
-     *
-     * PATCH /api/sessions/{sessionId}/end
-     */
     @Transactional
     public SessionEndResponse endSession(
             Long sessionId,
             Long currentUserId
     ) {
-        RtcSession session = getSession(sessionId);
+        RtcSession session = getSessionForUpdate(sessionId);
 
-        validateEndPermission(
-                session.getMeeting(),
-                currentUserId
-        );
+        // 현재 정책: Meeting 참여자라면 세션 종료 가능
+        validateParticipant(session.getMeeting(), currentUserId);
 
         session.end();
         signalHandler.closeRoom(session.getRoomToken());
 
-        /*
-         * JPA 변경 감지로 UPDATE가 실행됩니다.
-         *
-         * 필요하다면 여기에서 리포트 생성 이벤트를 발행할 수 있습니다.
-         *
-         * applicationEventPublisher.publishEvent(
-         *     new SessionEndedEvent(session.getSessionId())
-         * );
-         */
-
         return SessionEndResponse.from(session);
     }
 
-    private RtcSession getSession(Long sessionId) {
-        return sessionRepository.findById(sessionId)
+    private RtcSession getSessionForUpdate(Long sessionId) {
+        return sessionRepository
+                .findByIdForUpdate(sessionId)
                 .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "존재하지 않는 RTC 세션입니다."
-                        )
+                        new CustomException(ErrorCode.SESSION_NOT_FOUND)
                 );
     }
 
-    /**
-     * 해당 미팅의 세입자 또는 공인중개사인지 확인합니다.
-     */
-    private void validateMeetingParticipant(
+    private void validateParticipant(
             Meeting meeting,
             Long currentUserId
     ) {
-        Long tenantId = meeting.getTenant().getUserId();
-        Long agentId = meeting.getAgent().getUserId();
-
-        boolean isTenant = tenantId.equals(currentUserId);
-        boolean isAgent = agentId.equals(currentUserId);
-
-        if (!isTenant && !isAgent) {
-            throw new SecurityException(
-                    "해당 RTC 세션에 접근할 권한이 없습니다."
-            );
+        if (!meeting.isParticipant(currentUserId)) {
+            throw new CustomException(ErrorCode.SESSION_ACCESS_DENIED);
         }
     }
 
-    /**
-     * 현재는 공인중개사만 전체 세션을 종료할 수 있도록 구성했습니다.
-     *
-     * 양쪽 모두 종료할 수 있게 하려면
-     * validateMeetingParticipant()를 호출하면 됩니다.
-     */
-    private void validateEndPermission(
-            Meeting meeting,
-            Long currentUserId
-    ) {
-        validateMeetingParticipant(meeting, currentUserId);
+    private void validateConfirmedMeeting(Meeting meeting) {
+        if (meeting.getStatus() != MeetingStatus.CONFIRMED) {
+            throw new CustomException(ErrorCode.INVALID_MEETING_STATUS);
+        }
     }
 
-    private String createSignalingUrl(RtcSession session, Long currentUserId) {
+    private String createSignalingUrl(
+            RtcSession session,
+            Long currentUserId
+    ) {
         return signalingUrl
                 + "?roomToken="
                 + session.getRoomToken()

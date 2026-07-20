@@ -24,7 +24,7 @@ public class SessionCreateResponse {
     ) {
         return SessionCreateResponse.builder()
                 .sessionId(session.getSessionId())
-                .meetingId(session.getMeeting().getMeetingId())
+                .meetingId(session.getMeeting().getId())
                 .roomToken(session.getRoomToken())
                 .joinUrl(joinUrl)
                 .status(session.getStatus())

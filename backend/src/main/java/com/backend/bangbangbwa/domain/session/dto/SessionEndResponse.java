@@ -20,7 +20,7 @@ public class SessionEndResponse {
     public static SessionEndResponse from(RtcSession session) {
         return SessionEndResponse.builder()
                 .sessionId(session.getSessionId())
-                .meetingId(session.getMeeting().getMeetingId())
+                .meetingId(session.getMeeting().getId())
                 .status(session.getStatus())
                 .startedAt(session.getStartedAt())
                 .endedAt(session.getEndedAt())

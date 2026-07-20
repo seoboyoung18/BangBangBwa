@@ -17,6 +17,10 @@ import java.time.LocalDateTime;
                 @UniqueConstraint(
                         name = "uq_session_meeting",
                         columnNames = "meeting_id"
+                ),
+                @UniqueConstraint(
+                        name = "uq_session_room_token",
+                        columnNames = "room_token"
                 )
         }
 )
@@ -27,7 +31,7 @@ public class RtcSession {
     @Column(name = "session_id")
     private Long sessionId;
 
-    @OneToOne(fetch = FetchType.LAZY)
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(
             name = "meeting_id",
             nullable = false,
@@ -35,15 +39,11 @@ public class RtcSession {
     )
     private Meeting meeting;
 
-    /**
-     * WebSocket 시그널링 방을 구분하는 값입니다.
-     * 외부 RTC 플랫폼 토큰이 아니라 UUID 기반 방 식별자로 사용합니다.
-     */
-    @Column(name = "room_token", length = 255)
+    @Column(name = "room_token", nullable = false, length = 255)
     private String roomToken;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", length = 20)
+    @Column(name = "status", nullable = false, length = 20)
     private SessionStatus status;
 
     @Column(name = "started_at")
@@ -52,36 +52,26 @@ public class RtcSession {
     @Column(name = "ended_at")
     private LocalDateTime endedAt;
 
-    @Column(name = "created_at", nullable = false)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    private RtcSession(
-            Meeting meeting,
-            String roomToken,
-            SessionStatus status
-    ) {
+    private RtcSession(Meeting meeting, String roomToken) {
         this.meeting = meeting;
         this.roomToken = roomToken;
-        this.status = status;
+        this.status = SessionStatus.CREATED;
+    }
+
+    public static RtcSession create(Meeting meeting, String roomToken) {
+        return new RtcSession(meeting, roomToken);
+    }
+
+    @PrePersist
+    private void prePersist() {
         this.createdAt = LocalDateTime.now();
     }
 
-    public static RtcSession create(
-            Meeting meeting,
-            String roomToken
-    ) {
-        return new RtcSession(
-                meeting,
-                roomToken,
-                SessionStatus.CREATED
-        );
-    }
-
-    /**
-     * 최초 입장 시에만 시작 시간을 기록합니다.
-     */
     public void start() {
-        if (this.status == SessionStatus.ENDED) {
+        if (isEnded()) {
             throw new IllegalStateException("종료된 RTC 세션은 시작할 수 없습니다.");
         }
 
@@ -92,12 +82,8 @@ public class RtcSession {
         this.status = SessionStatus.ACTIVE;
     }
 
-    /**
-     * 이미 종료된 세션에 대해 다시 종료 요청이 들어오더라도
-     * 동일한 결과를 반환하도록 멱등성을 보장합니다.
-     */
     public void end() {
-        if (this.status == SessionStatus.ENDED) {
+        if (isEnded()) {
             return;
         }
 
