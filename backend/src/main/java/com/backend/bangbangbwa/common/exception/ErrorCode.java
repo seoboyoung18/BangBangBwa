@@ -18,6 +18,14 @@ public enum ErrorCode {
     // JWT
     INVALID_ACCESS_TOKEN(401, "유효하지 않은 Access Token입니다."),
     EXPIRED_ACCESS_TOKEN(401, "Access Token이 만료되었습니다."),
+    UNAUTHORIZED(401, "인증이 필요합니다."),
+
+    // Property
+    PROPERTY_NOT_FOUND(404, "매물을 찾을 수 없습니다."),
+    PROPERTY_ACCESS_DENIED(403, "해당 매물에 대한 권한이 없습니다."),
+    INVALID_TRANSACTION_TYPE(400, "유효하지 않은 거래 유형입니다."),
+    INVALID_ROOM_TYPE(400, "유효하지 않은 방 종류입니다."),
+    MONTHLY_RENT_REQUIRED(400, "월세는 필수입니다."),
 
     // Meeting
     MEETING_NOT_FOUND(404, "회의 예약을 찾을 수 없습니다."),

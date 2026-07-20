@@ -1,0 +1,199 @@
+package com.backend.bangbangbwa.domain.property.service;
+
+import com.backend.bangbangbwa.common.exception.CustomException;
+import com.backend.bangbangbwa.common.exception.ErrorCode;
+import com.backend.bangbangbwa.domain.property.dto.PropertyCreateRequest;
+import com.backend.bangbangbwa.domain.property.dto.PropertyDetailResponse;
+import com.backend.bangbangbwa.domain.property.dto.PropertyMapResponse;
+import com.backend.bangbangbwa.domain.property.dto.PropertySearchRequest;
+import com.backend.bangbangbwa.domain.property.dto.PropertySummaryResponse;
+import com.backend.bangbangbwa.domain.property.entity.Property;
+import com.backend.bangbangbwa.domain.property.entity.RoomType;
+import com.backend.bangbangbwa.domain.property.entity.TransactionType;
+import com.backend.bangbangbwa.domain.property.repository.PropertyRepository;
+import com.backend.bangbangbwa.domain.user.entity.User;
+import com.backend.bangbangbwa.domain.user.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class PropertyService {
+
+    private final PropertyRepository propertyRepository;
+    private final UserRepository userRepository;
+
+    @Transactional
+    public PropertyDetailResponse createProperty(
+            Long userId,
+            PropertyCreateRequest request
+    ) {
+        User registrant = getActiveUser(userId);
+
+        if (!registrant.isAgent()) {
+            throw new CustomException(ErrorCode.PROPERTY_ACCESS_DENIED);
+        }
+
+        TransactionType transactionType =
+                TransactionType.from(request.getTransactionType());
+        RoomType roomType =
+                RoomType.from(request.getRoomType());
+
+        validateFloor(request.getFloor(), request.getTotalFloor());
+
+        Integer monthlyRent = resolveMonthlyRent(
+                transactionType,
+                request.getMonthlyRent()
+        );
+
+        Property property = Property.builder()
+                .registrant(registrant)
+                .title(request.getTitle())
+                .sigungu(request.getSigungu())
+                .dong(request.getDong())
+                .lotNumber(request.getLotNumber())
+                .roadAddress(request.getRoadAddress())
+                .complexName(request.getComplexName())
+                .builtYear(request.getBuiltYear())
+                .latitude(request.getLatitude())
+                .longitude(request.getLongitude())
+                .deposit(request.getDeposit())
+                .monthlyRent(monthlyRent)
+                .maintenanceFee(request.getMaintenanceFee())
+                .transactionType(transactionType)
+                .roomType(roomType)
+                .floor(request.getFloor())
+                .totalFloor(request.getTotalFloor())
+                .area(request.getArea())
+                .description(request.getDescription())
+                .build();
+
+        return PropertyDetailResponse.from(
+                propertyRepository.save(property)
+        );
+    }
+
+    public Page<PropertySummaryResponse> getProperties(
+            PropertySearchRequest request,
+            Pageable pageable
+    ) {
+        validateDepositRange(request.getMinDeposit(), request.getMaxDeposit());
+
+        String query = StringUtils.hasText(request.getQuery())
+                ? request.getQuery()
+                : null;
+
+        String sigungu = StringUtils.hasText(request.getSigungu())
+                ? request.getSigungu()
+                : null;
+
+        TransactionType transactionType =
+                StringUtils.hasText(request.getTransactionType())
+                        ? TransactionType.from(request.getTransactionType())
+                        : null;
+
+        RoomType roomType = StringUtils.hasText(request.getRoomType())
+                ? RoomType.from(request.getRoomType())
+                : null;
+
+        return propertyRepository.search(
+                query,
+                sigungu,
+                transactionType,
+                roomType,
+                request.getMinDeposit(),
+                request.getMaxDeposit(),
+                pageable
+        ).map(PropertySummaryResponse::from);
+    }
+
+    public PropertyDetailResponse getProperty(Long propertyId) {
+        Property property = propertyRepository
+                .findByIdAndDeletedAtIsNull(propertyId)
+                .orElseThrow(() ->
+                        new CustomException(
+                                ErrorCode.PROPERTY_NOT_FOUND
+                        )
+                );
+
+        return PropertyDetailResponse.from(property);
+    }
+
+    public Page<PropertySummaryResponse> getMyProperties(
+            Long userId,
+            Pageable pageable
+    ) {
+        return propertyRepository
+                .findByRegistrantIdAndDeletedAtIsNull(userId, pageable)
+                .map(PropertySummaryResponse::from);
+    }
+
+    public List<PropertyMapResponse> getPropertiesInBounds(
+            BigDecimal swLat,
+            BigDecimal swLng,
+            BigDecimal neLat,
+            BigDecimal neLng
+    ) {
+        return propertyRepository
+                .findInBounds(swLat, neLat, swLng, neLng)
+                .stream()
+                .map(PropertyMapResponse::from)
+                .toList();
+    }
+
+    private User getActiveUser(Long userId) {
+        return userRepository
+                .findByIdAndDeletedAtIsNull(userId)
+                .orElseThrow(() ->
+                        new CustomException(
+                                ErrorCode.USER_NOT_FOUND
+                        )
+                );
+    }
+
+    private void validateDepositRange(Integer minDeposit, Integer maxDeposit) {
+        if (minDeposit == null || maxDeposit == null) {
+            return;
+        }
+
+        if (minDeposit > maxDeposit) {
+            throw new CustomException(ErrorCode.INVALID_REQUEST);
+        }
+    }
+
+    private void validateFloor(Integer floor, Integer totalFloor) {
+        if (floor == null || totalFloor == null) {
+            return;
+        }
+
+        if (floor > totalFloor) {
+            throw new CustomException(ErrorCode.INVALID_REQUEST);
+        }
+    }
+
+    private Integer resolveMonthlyRent(
+            TransactionType transactionType,
+            Integer monthlyRent
+    ) {
+        if (transactionType == TransactionType.MONTHLY_RENT) {
+            if (monthlyRent == null) {
+                throw new CustomException(ErrorCode.MONTHLY_RENT_REQUIRED);
+            }
+            return monthlyRent;
+        }
+
+        if (monthlyRent != null && monthlyRent != 0) {
+            throw new CustomException(ErrorCode.INVALID_REQUEST);
+        }
+
+        return 0;
+    }
+}

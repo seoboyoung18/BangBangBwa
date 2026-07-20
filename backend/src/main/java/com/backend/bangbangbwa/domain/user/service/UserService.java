@@ -21,6 +21,9 @@ public class UserService {
     private final UserRepository userRepository;
     private final OAuthAccountService oauthAccountService;
 
+    /**
+     * 소셜 로그인 최초 가입 사용자 생성
+     */
     @Transactional
     public User createFromOAuth(OAuthUserInfo userInfo) {
         User user = User.builder()
@@ -31,6 +34,9 @@ public class UserService {
         return userRepository.save(user);
     }
 
+    /**
+     * 내 정보 조회
+     */
     public UserResponse getMyInfo(Long userId) {
         User user = getActiveUser(userId);
 
@@ -40,6 +46,9 @@ public class UserService {
         return UserResponse.of(user, oauthAccounts);
     }
 
+    /**
+     * 회원 탈퇴
+     */
     @Transactional
     public void deleteMyAccount(Long userId) {
         User user = getActiveUser(userId);
@@ -48,13 +57,23 @@ public class UserService {
         user.delete();
     }
 
+    /**
+     * 중개사 인증 완료 후 권한 변경
+     */
+    @Transactional
+    public void promoteToAgent(Long userId) {
+        User user = getActiveUser(userId);
+        user.promoteToAgent();
+    }
+
+    /**
+     * 탈퇴하지 않은 사용자 조회
+     */
     private User getActiveUser(Long userId) {
         return userRepository
                 .findByIdAndDeletedAtIsNull(userId)
                 .orElseThrow(() ->
-                        new CustomException(
-                                ErrorCode.USER_NOT_FOUND
-                        )
+                        new CustomException(ErrorCode.USER_NOT_FOUND)
                 );
     }
 }
