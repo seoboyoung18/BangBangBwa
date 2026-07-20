@@ -1,0 +1,176 @@
+package com.backend.bangbangbwa.controller;
+
+import com.backend.bangbangbwa.common.exception.CustomException;
+import com.backend.bangbangbwa.common.exception.ErrorCode;
+import com.backend.bangbangbwa.common.response.ApiResponse;
+import com.backend.bangbangbwa.domain.property.dto.PropertyCreateRequest;
+import com.backend.bangbangbwa.domain.property.dto.PropertyDetailResponse;
+import com.backend.bangbangbwa.domain.property.dto.PropertyMapResponse;
+import com.backend.bangbangbwa.domain.property.dto.PropertySearchRequest;
+import com.backend.bangbangbwa.domain.property.dto.PropertySummaryResponse;
+import com.backend.bangbangbwa.domain.property.service.PropertyService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+import java.math.BigDecimal;
+import java.util.List;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api/properties")
+@Tag(name = "Property", description = "매물 관련 API")
+public class PropertyController {
+
+    private final PropertyService propertyService;
+
+    /**
+     * 매물 등록
+     */
+    @PostMapping
+    @Operation(summary = "매물 등록", description = "중개사가 새 매물을 등록합니다")
+    public ResponseEntity<ApiResponse<PropertyDetailResponse>>
+    createProperty(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody PropertyCreateRequest request
+    ) {
+        Long userId = extractUserId(jwt);
+
+        PropertyDetailResponse response =
+                propertyService.createProperty(
+                        userId,
+                        request
+                );
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+                ApiResponse.created(
+                        "매물 등록이 완료되었습니다.",
+                        response
+                )
+        );
+    }
+
+    /**
+     * 매물 목록 조회
+     */
+    @GetMapping
+    @Operation(summary = "매물 목록 조회", description = "조건에 맞는 매물 목록을 조회합니다")
+    public ResponseEntity<ApiResponse<Page<PropertySummaryResponse>>>
+    getProperties(
+            @ModelAttribute PropertySearchRequest request,
+            @PageableDefault(
+                    size = 20,
+                    sort = "createdAt",
+                    direction = Sort.Direction.DESC
+            ) Pageable pageable
+    ) {
+        Page<PropertySummaryResponse> response =
+                propertyService.getProperties(
+                        request,
+                        pageable
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "매물 목록 조회가 완료되었습니다.",
+                        response
+                )
+        );
+    }
+
+    /**
+     * 내 매물 목록 조회
+     */
+    @GetMapping("/me")
+    @Operation(summary = "내 매물 목록 조회", description = "로그인한 중개사가 등록한 매물 목록을 조회합니다")
+    public ResponseEntity<ApiResponse<Page<PropertySummaryResponse>>>
+    getMyProperties(
+            @AuthenticationPrincipal Jwt jwt,
+            @PageableDefault(
+                    size = 20,
+                    sort = "createdAt",
+                    direction = Sort.Direction.DESC
+            ) Pageable pageable
+    ) {
+        if (jwt == null) {
+            throw new CustomException(ErrorCode.UNAUTHORIZED);
+        }
+
+        Long userId = extractUserId(jwt);
+
+        Page<PropertySummaryResponse> response =
+                propertyService.getMyProperties(
+                        userId,
+                        pageable
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "내 매물 목록 조회가 완료되었습니다.",
+                        response
+                )
+        );
+    }
+
+    /**
+     * 매물 지도 조회
+     */
+    @GetMapping("/map")
+    @Operation(summary = "매물 지도 조회", description = "지도 영역(남서·북동 좌표) 안의 매물을 조회합니다")
+    public ResponseEntity<ApiResponse<List<PropertyMapResponse>>>
+    getPropertiesInBounds(
+            @RequestParam BigDecimal swLat,
+            @RequestParam BigDecimal swLng,
+            @RequestParam BigDecimal neLat,
+            @RequestParam BigDecimal neLng
+    ) {
+        List<PropertyMapResponse> response =
+                propertyService.getPropertiesInBounds(
+                        swLat,
+                        swLng,
+                        neLat,
+                        neLng
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "매물 지도 조회가 완료되었습니다.",
+                        response
+                )
+        );
+    }
+
+    /**
+     * 매물 상세 조회
+     */
+    @GetMapping("/{propertyId:\\d+}")
+    @Operation(summary = "매물 상세 조회", description = "매물 상세 정보를 조회합니다")
+    public ResponseEntity<ApiResponse<PropertyDetailResponse>>
+    getProperty(
+            @PathVariable Long propertyId
+    ) {
+        PropertyDetailResponse response =
+                propertyService.getProperty(propertyId);
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "매물 상세 조회가 완료되었습니다.",
+                        response
+                )
+        );
+    }
+
+    private Long extractUserId(Jwt jwt) {
+        return Long.valueOf(jwt.getSubject());
+    }
+}
