@@ -71,7 +71,7 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
             FROM Meeting m
             WHERE m.scheduledAt >= :from
               AND m.scheduledAt < :to
-              AND m.status <> :excludedStatus
+              AND m.status = :status
               AND m.deletedAt IS NULL
               AND (
                     m.propertyId = :propertyId
@@ -84,7 +84,7 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
             @Param("agentId") Long agentId,
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to,
-            @Param("excludedStatus") MeetingStatus excludedStatus
+            @Param("excludedStatus") MeetingStatus status
     );
 
     @EntityGraph(attributePaths = {
