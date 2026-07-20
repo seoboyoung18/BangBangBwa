@@ -8,6 +8,8 @@ import com.backend.bangbangbwa.domain.meeting.dto.MeetingResponse;
 import com.backend.bangbangbwa.domain.meeting.entity.Meeting;
 import com.backend.bangbangbwa.domain.meeting.entity.MeetingStatus;
 import com.backend.bangbangbwa.domain.meeting.repository.MeetingRepository;
+import com.backend.bangbangbwa.domain.property.entity.Property;
+import com.backend.bangbangbwa.domain.property.repository.PropertyRepository;
 import com.backend.bangbangbwa.domain.user.entity.User;
 import com.backend.bangbangbwa.domain.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +29,7 @@ public class MeetingService {
 
     private final MeetingRepository meetingRepository;
     private final UserRepository userRepository;
+    private final PropertyRepository propertyRepository;
 
     @Transactional
     public MeetingResponse createMeetings(
@@ -44,23 +47,23 @@ public class MeetingService {
                         )
                 );
 
-        // 매물 조회 : 매물쪽 도메인과 연결필요.
-//        Property property = propertyRepository
-//                .findByIdAndDeletedAtIsNull(propertyId)
-//                .orElseThrow(() ->
-//                        new CustomException(
-//                                ErrorCode.PROPERTY_NOT_FOUND
-//                        )
-//                );
+        // 매물 조회
+        Property property = propertyRepository
+                .findByIdAndDeletedAtIsNull(propertyId)
+                .orElseThrow(() ->
+                        new CustomException(
+                                ErrorCode.PROPERTY_NOT_FOUND
+                        )
+                );
 
         // 매물 등록자를 담당 중개사로 지정 -> 위의 코드와 비슷한 문제.
-//        User agent = property.getRegistrant();
-//
-//        if (tenant.getId().equals(agent.getId())) {
-//            throw new CustomException(
-//                    ErrorCode.MEETING_SAME_PARTICIPANT
-//            );
-//        }
+        User agent = property.getRegistrant();
+
+        if (tenant.getId().equals(agent.getId())) {
+            throw new CustomException(
+                    ErrorCode.MEETING_SAME_PARTICIPANT
+            );
+        }
 
         // 요청한 회의 시간이 유효한지 검증.
         List<LocalDateTime> preferredTimes =
@@ -144,7 +147,7 @@ public class MeetingService {
         Meeting meeting = Meeting.builder()
                 .propertyId(propertyId)
                 .tenant(tenant)
-//                .agent(agent) // 나중에 property 생기면 활성화.
+                .agent(agent)
                 .preferredAt1(preferredAt1)
                 .preferredAt2(preferredAt2)
                 .preferredAt3(preferredAt3)
@@ -303,19 +306,18 @@ public class MeetingService {
     //매물에 요청된 회의 예약 확인(중개인용)
     public Page<MeetingResponse> getRequestedMeetings(
             Long propertyId,
-            Long UserId,
+            Long userId,
             Pageable pageable
     ) {
 
-        //매물을 등록한 중개인만 확인 가능.(아직 활성화 불가)
-//        코드 작성 필요.
-//        Property property = propertyRepository
-//                .findByIdAndDeletedAtIsNull(propertyId)
-//                .orElseThrow(() -> new CustomException(ErrorCode.PROPERTY_NOT_FOUND));
-//
-//        if (!property.getRegistrant().getId().equals(userId)) {
-//            throw new CustomException(ErrorCode.FORBIDDEN);
-//        }
+        //매물을 등록한 중개인만 확인 가능.
+        Property property = propertyRepository
+                .findByIdAndDeletedAtIsNull(propertyId)
+                .orElseThrow(() -> new CustomException(ErrorCode.PROPERTY_NOT_FOUND));
+
+        if (!property.getRegistrant().getId().equals(userId)) {
+            throw new CustomException(ErrorCode.PROPERTY_ACCESS_DENIED);
+        }
 
         return meetingRepository
                 .findAllRequestedByPropertyId(

@@ -84,7 +84,7 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
             @Param("agentId") Long agentId,
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to,
-            @Param("excludedStatus") MeetingStatus status
+            @Param("status") MeetingStatus status
     );
 
     @EntityGraph(attributePaths = {
