@@ -2,6 +2,8 @@ package com.backend.bangbangbwa.domain.user.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -34,6 +36,10 @@ public class User {
     @Column(length = 30)
     private String name;
 
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20, nullable = false)
+    private UserRole role;
+
     private LocalDate birth;
 
     @Column(length = 20)
@@ -59,6 +65,7 @@ public class User {
         this.name = name;
         this.birth = birth;
         this.phone = phone;
+        this.role = UserRole.TENANT;
     }
 
     @PrePersist
@@ -66,6 +73,10 @@ public class User {
         LocalDateTime now = LocalDateTime.now();
         this.createdAt = now;
         this.updatedAt = now;
+
+        if (this.role == null) {
+            this.role = UserRole.TENANT;
+        }
     }
 
     @PreUpdate
@@ -96,6 +107,18 @@ public class User {
         }
     }
 
+    public void promoteToAgent() {
+        this.role = UserRole.AGENT;
+    }
+
+    public boolean isAgent() {
+        return this.role == UserRole.AGENT;
+    }
+
+    public boolean isTenant() {
+        return this.role == UserRole.TENANT;
+    }
+
     public void delete() {
         this.nickname = null;
         this.name = null;
@@ -105,6 +128,6 @@ public class User {
     }
 
     public boolean isDeleted() {
-        return deletedAt != null;
+        return this.deletedAt != null;
     }
 }

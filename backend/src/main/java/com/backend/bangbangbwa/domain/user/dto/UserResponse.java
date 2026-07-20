@@ -2,6 +2,7 @@ package com.backend.bangbangbwa.domain.user.dto;
 
 import com.backend.bangbangbwa.domain.oauth.entity.OAuthAccount;
 import com.backend.bangbangbwa.domain.user.entity.User;
+import com.backend.bangbangbwa.domain.user.entity.UserRole;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -17,6 +18,7 @@ public class UserResponse {
     private String name;
     private LocalDate birth;
     private String phone;
+    private UserRole role;
     private List<OAuthInfo> oauthAccounts;
 
     public static UserResponse of(
@@ -34,6 +36,7 @@ public class UserResponse {
                 user.getName(),
                 user.getBirth(),
                 user.getPhone(),
+                user.getRole(),
                 oauthInfos
         );
     }
