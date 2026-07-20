@@ -31,13 +31,16 @@ public class PropertyService {
     private final PropertyRepository propertyRepository;
     private final UserRepository userRepository;
 
-    // TODO(role): users.role 추가 후 중개사(AGENT)만 등록 가능하도록 검증
     @Transactional
     public PropertyDetailResponse createProperty(
             Long userId,
             PropertyCreateRequest request
     ) {
         User registrant = getActiveUser(userId);
+
+        if (!registrant.isAgent()) {
+            throw new CustomException(ErrorCode.PROPERTY_ACCESS_DENIED);
+        }
 
         TransactionType transactionType =
                 TransactionType.from(request.getTransactionType());
@@ -82,6 +85,8 @@ public class PropertyService {
             PropertySearchRequest request,
             Pageable pageable
     ) {
+        validateDepositRange(request.getMinDeposit(), request.getMaxDeposit());
+
         String query = StringUtils.hasText(request.getQuery())
                 ? request.getQuery()
                 : null;
@@ -154,6 +159,16 @@ public class PropertyService {
                 );
     }
 
+    private void validateDepositRange(Integer minDeposit, Integer maxDeposit) {
+        if (minDeposit == null || maxDeposit == null) {
+            return;
+        }
+
+        if (minDeposit > maxDeposit) {
+            throw new CustomException(ErrorCode.INVALID_REQUEST);
+        }
+    }
+
     private void validateFloor(Integer floor, Integer totalFloor) {
         if (floor == null || totalFloor == null) {
             return;
@@ -169,6 +184,9 @@ public class PropertyService {
             Integer monthlyRent
     ) {
         if (transactionType == TransactionType.MONTHLY_RENT) {
+            if (monthlyRent == null) {
+                throw new CustomException(ErrorCode.MONTHLY_RENT_REQUIRED);
+            }
             return monthlyRent;
         }
 

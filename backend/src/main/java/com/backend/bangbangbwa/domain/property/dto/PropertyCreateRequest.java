@@ -1,9 +1,12 @@
 package com.backend.bangbangbwa.domain.property.dto;
 
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -59,14 +62,20 @@ public class PropertyCreateRequest {
     @Max(value = 2100, message = "건축년도는 2100 이하여야 합니다.")
     private Integer builtYear;
 
+    @DecimalMin(value = "-90.0", message = "위도는 -90 이상이어야 합니다.")
+    @DecimalMax(value = "90.0", message = "위도는 90 이하여야 합니다.")
     private BigDecimal latitude;
 
+    @DecimalMin(value = "-180.0", message = "경도는 -180 이상이어야 합니다.")
+    @DecimalMax(value = "180.0", message = "경도는 180 이하여야 합니다.")
     private BigDecimal longitude;
 
+    @Positive(message = "면적은 0보다 커야 합니다.")
     private Double area;
 
     private Integer floor;
 
+    @Positive(message = "총 층수는 0보다 커야 합니다.")
     private Integer totalFloor;
 
     private String description;

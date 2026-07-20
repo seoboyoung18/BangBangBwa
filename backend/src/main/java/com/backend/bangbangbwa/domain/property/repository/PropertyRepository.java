@@ -22,6 +22,7 @@ public interface PropertyRepository extends JpaRepository<Property, Long> {
     @Query("""
             SELECT p FROM Property p
             WHERE p.deletedAt IS NULL
+              AND p.status <> com.backend.bangbangbwa.domain.property.entity.PropertyStatus.COMPLETED
               AND (:query IS NULL OR p.title LIKE %:query%
                                   OR p.sigungu LIKE %:query%
                                   OR p.dong LIKE %:query%)
@@ -44,6 +45,7 @@ public interface PropertyRepository extends JpaRepository<Property, Long> {
     @Query("""
             SELECT p FROM Property p
             WHERE p.deletedAt IS NULL
+              AND p.status <> com.backend.bangbangbwa.domain.property.entity.PropertyStatus.COMPLETED
               AND p.latitude BETWEEN :swLat AND :neLat
               AND p.longitude BETWEEN :swLng AND :neLng
             """)
