@@ -66,39 +66,6 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
             @Param("tenantId") Long tenantId
     );
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
-            SELECT m
-            FROM Meeting m
-            WHERE m.id = :meetingId
-              AND m.status = :status
-              AND m.deletedAt IS NULL
-              AND m.scheduledAt > :now
-            """)
-    Optional<Meeting> findAvailableMeetingForUpdate(
-            @Param("meetingId") Long meetingId,
-            @Param("status") MeetingStatus status,
-            @Param("now") LocalDateTime now
-    );
-
-    @Query("""
-            SELECT DISTINCT m.scheduledAt
-            FROM Meeting m
-            WHERE m.scheduledAt IN :scheduledTimes
-              AND m.status <> :excludedStatus
-              AND m.deletedAt IS NULL
-              AND (
-                    m.propertyId = :propertyId
-                    OR m.agent.id = :agentId
-                  )
-            """)
-    List<LocalDateTime> findUnavailableTimes(
-            @Param("propertyId") Long propertyId,
-            @Param("agentId") Long agentId,
-            @Param("scheduledTimes") List<LocalDateTime> scheduledTimes,
-            @Param("excludedStatus") MeetingStatus excludedStatus
-    );
-
     @Query("""
             SELECT DISTINCT m.scheduledAt
             FROM Meeting m
@@ -117,26 +84,6 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
             @Param("agentId") Long agentId,
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to,
-            @Param("excludedStatus") MeetingStatus excludedStatus
-    );
-
-    @Query("""
-            SELECT CASE WHEN COUNT(m) > 0 THEN true ELSE false END
-            FROM Meeting m
-            WHERE m.id <> :meetingId
-              AND m.scheduledAt = :scheduledAt
-              AND m.status <> :excludedStatus
-              AND m.deletedAt IS NULL
-              AND (
-                    m.propertyId = :propertyId
-                    OR m.agent.id = :agentId
-                  )
-            """)
-    boolean existsConflictingMeeting(
-            @Param("meetingId") Long meetingId,
-            @Param("propertyId") Long propertyId,
-            @Param("agentId") Long agentId,
-            @Param("scheduledAt") LocalDateTime scheduledAt,
             @Param("excludedStatus") MeetingStatus excludedStatus
     );
 
