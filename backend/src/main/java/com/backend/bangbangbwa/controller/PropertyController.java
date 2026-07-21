@@ -11,6 +11,7 @@ import com.backend.bangbangbwa.domain.property.dto.PropertySummaryResponse;
 import com.backend.bangbangbwa.domain.property.service.PropertyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springdoc.core.annotations.ParameterObject;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -73,7 +74,7 @@ public class PropertyController {
             @RequestParam(required = false) String roomType,
             @RequestParam(required = false) Integer minDeposit,
             @RequestParam(required = false) Integer maxDeposit,
-            @PageableDefault(
+            @ParameterObject @PageableDefault(
                     size = 20,
                     sort = "createdAt",
                     direction = Sort.Direction.DESC
@@ -110,7 +111,7 @@ public class PropertyController {
     public ResponseEntity<ApiResponse<Page<PropertySummaryResponse>>>
     getMyProperties(
             @AuthenticationPrincipal Jwt jwt,
-            @PageableDefault(
+            @ParameterObject @PageableDefault(
                     size = 20,
                     sort = "createdAt",
                     direction = Sort.Direction.DESC
