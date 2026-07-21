@@ -199,7 +199,13 @@ public class PropertyService {
                         )
                 );
 
-        return PropertyDetailResponse.from(property);
+        List<PropertyImageResponse> images = propertyImageRepository
+                .findByPropertyIdOrderBySequenceAsc(propertyId)
+                .stream()
+                .map(PropertyImageResponse::from)
+                .toList();
+
+        return PropertyDetailResponse.from(property, images);
     }
 
     public Page<PropertySummaryResponse> getMyProperties(
