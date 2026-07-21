@@ -7,6 +7,7 @@ import lombok.Getter;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Getter
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
@@ -41,8 +42,16 @@ public class PropertyDetailResponse {
     private String status;
     private Boolean saved;
     private LocalDateTime createdAt;
+    private List<PropertyImageResponse> images;
 
     public static PropertyDetailResponse from(Property property) {
+        return from(property, List.of());
+    }
+
+    public static PropertyDetailResponse from(
+            Property property,
+            List<PropertyImageResponse> images
+    ) {
         return new PropertyDetailResponse(
                 property.getId(),
                 property.getTitle(),
@@ -66,7 +75,8 @@ public class PropertyDetailResponse {
                 property.getStatus().getValue(),
                 // TODO(favorite): favorite_property 구현 후 로그인 유저 기준으로 채울 것
                 false,
-                property.getCreatedAt()
+                property.getCreatedAt(),
+                images
         );
     }
 }
