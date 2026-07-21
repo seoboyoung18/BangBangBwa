@@ -134,6 +134,28 @@ public class PropertyService {
                 .toList();
     }
 
+    @Transactional
+    public void deleteImage(Long propertyId, Long imageId, Long userId) {
+        Property property = propertyRepository
+                .findByIdAndDeletedAtIsNull(propertyId)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.PROPERTY_NOT_FOUND)
+                );
+
+        if (!property.getRegistrant().getId().equals(userId)) {
+            throw new CustomException(ErrorCode.PROPERTY_ACCESS_DENIED);
+        }
+
+        PropertyImage image = propertyImageRepository
+                .findByIdAndPropertyId(imageId, propertyId)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.IMAGE_NOT_FOUND)
+                );
+
+        propertyImageRepository.delete(image);
+        storageService.delete(image.getImageUrl());
+    }
+
     public Page<PropertySummaryResponse> getProperties(
             PropertySearchRequest request,
             Pageable pageable
