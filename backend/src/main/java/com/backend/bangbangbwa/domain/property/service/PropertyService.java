@@ -6,11 +6,15 @@ import com.backend.bangbangbwa.domain.property.dto.PropertyCreateRequest;
 import com.backend.bangbangbwa.domain.property.dto.PropertyDetailResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertyMapResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertySearchRequest;
+import com.backend.bangbangbwa.domain.property.dto.PropertyImageResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertySummaryResponse;
 import com.backend.bangbangbwa.domain.property.entity.Property;
+import com.backend.bangbangbwa.domain.property.entity.PropertyImage;
 import com.backend.bangbangbwa.domain.property.entity.RoomType;
 import com.backend.bangbangbwa.domain.property.entity.TransactionType;
+import com.backend.bangbangbwa.domain.property.repository.PropertyImageRepository;
 import com.backend.bangbangbwa.domain.property.repository.PropertyRepository;
+import com.backend.bangbangbwa.domain.property.storage.StorageService;
 import com.backend.bangbangbwa.domain.user.entity.User;
 import com.backend.bangbangbwa.domain.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -19,8 +23,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -29,7 +35,11 @@ import java.util.List;
 public class PropertyService {
 
     private final PropertyRepository propertyRepository;
+    private final PropertyImageRepository propertyImageRepository;
     private final UserRepository userRepository;
+    private final StorageService storageService;
+
+    private static final int MAX_IMAGES_PER_PROPERTY = 10;
 
     @Transactional
     public PropertyDetailResponse createProperty(
@@ -79,6 +89,49 @@ public class PropertyService {
         return PropertyDetailResponse.from(
                 propertyRepository.save(property)
         );
+    }
+
+    @Transactional
+    public List<PropertyImageResponse> uploadImages(
+            Long propertyId,
+            Long userId,
+            List<MultipartFile> files
+    ) {
+        Property property = propertyRepository
+                .findByIdAndDeletedAtIsNull(propertyId)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.PROPERTY_NOT_FOUND)
+                );
+
+        if (!property.getRegistrant().getId().equals(userId)) {
+            throw new CustomException(ErrorCode.PROPERTY_ACCESS_DENIED);
+        }
+
+        validateImages(files);
+
+        int existingCount = propertyImageRepository.countByPropertyId(propertyId);
+        if (existingCount + files.size() > MAX_IMAGES_PER_PROPERTY) {
+            throw new CustomException(ErrorCode.IMAGE_COUNT_EXCEEDED);
+        }
+
+        List<PropertyImage> saved = new ArrayList<>();
+        int sequence = existingCount;
+        for (MultipartFile file : files) {
+            String imageUrl = storageService.upload(
+                    file,
+                    "properties/" + propertyId
+            );
+            PropertyImage image = PropertyImage.builder()
+                    .property(property)
+                    .imageUrl(imageUrl)
+                    .sequence(sequence++)
+                    .build();
+            saved.add(propertyImageRepository.save(image));
+        }
+
+        return saved.stream()
+                .map(PropertyImageResponse::from)
+                .toList();
     }
 
     public Page<PropertySummaryResponse> getProperties(
@@ -147,6 +200,18 @@ public class PropertyService {
                 .stream()
                 .map(PropertyMapResponse::from)
                 .toList();
+    }
+
+    private void validateImages(List<MultipartFile> files) {
+        if (files == null || files.isEmpty()) {
+            throw new CustomException(ErrorCode.INVALID_IMAGE_TYPE);
+        }
+        for (MultipartFile file : files) {
+            String type = file.getContentType();
+            if (file.isEmpty() || type == null || !type.startsWith("image/")) {
+                throw new CustomException(ErrorCode.INVALID_IMAGE_TYPE);
+            }
+        }
     }
 
     private User getActiveUser(Long userId) {
