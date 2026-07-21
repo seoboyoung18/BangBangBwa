@@ -88,6 +88,25 @@ public class PropertyController {
         );
     }
 
+    @DeleteMapping("/{propertyId:\\d+}/images/{imageId:\\d+}")
+    @Operation(summary = "매물 이미지 삭제", description = "중개사가 매물 이미지를 삭제합니다")
+    public ResponseEntity<ApiResponse<Void>>
+    deleteImage(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long propertyId,
+            @PathVariable Long imageId
+    ) {
+        propertyService.deleteImage(
+                propertyId,
+                imageId,
+                extractUserId(jwt)
+        );
+
+        return ResponseEntity.ok(
+                ApiResponse.success("매물 이미지가 삭제되었습니다.")
+        );
+    }
+
     /**
      * 매물 목록 조회
      */
