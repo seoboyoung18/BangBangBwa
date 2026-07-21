@@ -67,13 +67,27 @@ public class PropertyController {
     @Operation(summary = "매물 목록 조회", description = "조건에 맞는 매물 목록을 조회합니다")
     public ResponseEntity<ApiResponse<Page<PropertySummaryResponse>>>
     getProperties(
-            @ModelAttribute PropertySearchRequest request,
+            @RequestParam(required = false) String query,
+            @RequestParam(required = false) String sigungu,
+            @RequestParam(required = false) String transactionType,
+            @RequestParam(required = false) String roomType,
+            @RequestParam(required = false) Integer minDeposit,
+            @RequestParam(required = false) Integer maxDeposit,
             @PageableDefault(
                     size = 20,
                     sort = "createdAt",
                     direction = Sort.Direction.DESC
             ) Pageable pageable
     ) {
+        PropertySearchRequest request = new PropertySearchRequest(
+                query,
+                sigungu,
+                transactionType,
+                roomType,
+                minDeposit,
+                maxDeposit
+        );
+
         Page<PropertySummaryResponse> response =
                 propertyService.getProperties(
                         request,
