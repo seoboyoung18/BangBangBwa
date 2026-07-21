@@ -116,7 +116,6 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
             WHERE m.propertyId = :propertyId
               AND m.status = :status
               AND m.deletedAt IS NULL
-            ORDER BY m.createdAt ASC
             """)
     Page<Meeting> findAllRequestedByPropertyId(
             @Param("propertyId") Long propertyId,
@@ -134,7 +133,6 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
             WHERE m.propertyId = :propertyId
               AND m.agent.id = :agentId
               AND m.deletedAt IS NULL
-            ORDER BY m.scheduledAt ASC
             """)
     Page<Meeting> findAllByPropertyIdAndAgentId(
             @Param("propertyId") Long propertyId,
@@ -160,7 +158,6 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
                     m.tenant.id = :userId
                     OR m.agent.id = :userId
                   )
-            ORDER BY m.createdAt DESC
             """)
     Page<Meeting> findAllByParticipantId(
             @Param("userId") Long userId,
