@@ -39,6 +39,12 @@ public enum ErrorCode {
     DUPLICATE_PREFERRED_TIME(400, "희망 회의 시간은 중복될 수 없습니다."),
     INVALID_MEETING_TIME_SLOT(400, "회의 시간은 정각 또는 30분 단위여야 합니다."),
 
+    // Property Image
+    IMAGE_NOT_FOUND(404, "이미지를 찾을 수 없습니다."),
+    INVALID_IMAGE_TYPE(400, "지원하지 않는 이미지 형식입니다."),
+    IMAGE_COUNT_EXCEEDED(400, "매물당 최대 10장까지 등록할 수 있습니다."),
+    STORAGE_NOT_CONFIGURED(503, "이미지 저장소가 아직 설정되지 않았습니다."),
+
     // Common
     INVALID_REQUEST(400, "잘못된 요청입니다."),
     INTERNAL_SERVER_ERROR(500, "서버 내부 오류가 발생했습니다.");
