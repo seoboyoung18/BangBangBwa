@@ -73,14 +73,10 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
               AND m.scheduledAt < :to
               AND m.status = :status
               AND m.deletedAt IS NULL
-              AND (
-                    m.propertyId = :propertyId
-                    OR m.agent.id = :agentId
-                  )
+              AND m.agent.id = :agentId
             ORDER BY m.scheduledAt ASC
             """)
     List<LocalDateTime> findUnavailableTimesForAgentAndProperty(
-            @Param("propertyId") Long propertyId,
             @Param("agentId") Long agentId,
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to,

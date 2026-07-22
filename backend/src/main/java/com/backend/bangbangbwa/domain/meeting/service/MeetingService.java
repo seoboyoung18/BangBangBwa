@@ -352,12 +352,21 @@ public class MeetingService {
     }
 
     public List<LocalDateTime> getUnavailableMeetingTimes(
-            Long agentId,
+            Long tenantId,
             Long propertyId,
             LocalDateTime from,
             LocalDateTime to
     ) {
-        getActiveUser(agentId);
+
+        getActiveUser(tenantId);
+
+        Property property = propertyRepository
+                .findByIdAndDeletedAtIsNull(propertyId)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.PROPERTY_NOT_FOUND)
+                );
+
+        Long agentId = property.getRegistrant().getId();
 
         if (!from.isBefore(to) || from.plusDays(31).isBefore(to)) {
             throw new CustomException(
@@ -367,7 +376,6 @@ public class MeetingService {
 
         return meetingRepository
                 .findUnavailableTimesForAgentAndProperty(
-                        propertyId,
                         agentId,
                         from,
                         to,
