@@ -128,11 +128,13 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
             FROM Meeting m
             WHERE m.propertyId = :propertyId
               AND m.agent.id = :agentId
+              AND m.status = :status
               AND m.deletedAt IS NULL
             """)
     Page<Meeting> findAllByPropertyIdAndAgentId(
             @Param("propertyId") Long propertyId,
             @Param("agentId") Long agentId,
+            @Param("status") MeetingStatus status,
             Pageable pageable
     );
 

@@ -410,6 +410,7 @@ public class MeetingService {
                 .findAllByPropertyIdAndAgentId(
                         propertyId,
                         agentId,
+                        MeetingStatus.CONFIRMED,
                         pageable
                 )
                 .map(MeetingResponse::from);
