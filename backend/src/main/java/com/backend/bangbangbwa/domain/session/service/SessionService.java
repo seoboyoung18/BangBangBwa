@@ -1,20 +1,23 @@
 package com.backend.bangbangbwa.domain.session.service;
 
+import com.backend.bangbangbwa.common.exception.CustomException;
+import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.domain.meeting.entity.Meeting;
+import com.backend.bangbangbwa.domain.meeting.entity.MeetingStatus;
 import com.backend.bangbangbwa.domain.meeting.repository.MeetingRepository;
 import com.backend.bangbangbwa.domain.session.dto.SessionCreateResponse;
 import com.backend.bangbangbwa.domain.session.dto.SessionEndResponse;
 import com.backend.bangbangbwa.domain.session.dto.SessionJoinResponse;
 import com.backend.bangbangbwa.domain.session.dto.SessionLeaveResponse;
 import com.backend.bangbangbwa.domain.session.entity.RtcSession;
+import com.backend.bangbangbwa.domain.session.event.RtcSessionClosedEvent;
 import com.backend.bangbangbwa.domain.session.repository.SessionRepository;
 import com.backend.bangbangbwa.domain.session.signaling.SignalHandler;
-import com.backend.bangbangbwa.domain.session.signaling.SignalingTokenService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.util.UriComponentsBuilder;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -24,88 +27,118 @@ import java.util.UUID;
 @Transactional(readOnly = true)
 public class SessionService {
 
+    private static final int CONCURRENCY_RETRY_COUNT = 2;
+
     private final SessionRepository sessionRepository;
     private final MeetingRepository meetingRepository;
-    private final SignalingTokenService signalingTokenService;
+    private final SessionJoinExecutor sessionJoinExecutor;
+    private final SessionExpirationService sessionExpirationService;
     private final SignalHandler signalHandler;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Value("${app.rtc.join-base-url}")
     private String joinBaseUrl;
-
-    @Value("${app.rtc.signaling-url}")
-    private String signalingUrl;
 
     @Transactional
     public SessionCreateResponse createSession(
             Long meetingId,
             Long currentUserId
     ) {
-        Meeting meeting = meetingRepository.findById(meetingId)
-                .orElseThrow(() ->
-                        new IllegalArgumentException("존재하지 않는 미팅입니다.")
-                );
+        Meeting meeting = getMeeting(meetingId);
 
-        validateMeetingParticipant(meeting, currentUserId);
+        validateMeetingParticipant(
+                meeting,
+                currentUserId
+        );
+        validateConfirmedMeeting(meeting);
 
-        RtcSession existingSession = sessionRepository
-                .findByMeeting_Id(meetingId)
-                .orElse(null);
+        RtcSession existingSession =
+                sessionRepository.findByMeeting_Id(meetingId)
+                        .orElse(null);
 
         if (existingSession != null) {
-            return SessionCreateResponse.from(
-                    existingSession,
-                    createJoinUrl(existingSession)
+            return createExistingSessionResponse(
+                    existingSession
             );
         }
 
-        RtcSession savedSession = sessionRepository.save(
-                RtcSession.create(meeting, UUID.randomUUID().toString())
+        sessionRepository.insertIfAbsent(
+                meetingId,
+                UUID.randomUUID().toString()
         );
 
-        return SessionCreateResponse.from(
-                savedSession,
-                createJoinUrl(savedSession)
-        );
+        /*
+         * 동시 요청 중 한 요청이 먼저 생성했더라도,
+         * INSERT 후 실제 DB에 존재하는 동일 세션을 다시 조회합니다.
+         */
+        RtcSession session =
+                sessionRepository.findByMeeting_Id(meetingId)
+                        .orElseThrow(() ->
+                                new CustomException(
+                                        ErrorCode.SESSION_NOT_FOUND
+                                )
+                        );
+
+        return createExistingSessionResponse(session);
     }
 
-    @Transactional
     public SessionJoinResponse joinSession(
             Long sessionId,
             Long currentUserId
     ) {
-        RtcSession session = getSession(sessionId);
+        SessionConcurrencyException lastException = null;
 
-        validateMeetingParticipant(session.getMeeting(), currentUserId);
-
-        if (session.isEnded()) {
-            throw new IllegalStateException(
-                    "이미 종료된 RTC 세션에는 입장할 수 없습니다."
-            );
+        for (
+                int attempt = 0;
+                attempt < CONCURRENCY_RETRY_COUNT;
+                attempt++
+        ) {
+            try {
+                return sessionJoinExecutor.joinOnce(
+                        sessionId,
+                        currentUserId
+                );
+            } catch (
+                    SessionConcurrencyException exception
+            ) {
+                lastException = exception;
+            }
         }
 
-        session.start();
-
-        String signalingAccessToken = signalingTokenService.createToken(
-                currentUserId,
-                session.getRoomToken()
-        );
-
-        return SessionJoinResponse.from(
-                session,
-                createSignalingUrl(session, signalingAccessToken)
-        );
+        throw lastException;
     }
 
+    @Transactional
     public SessionLeaveResponse leaveSession(
             Long sessionId,
             Long currentUserId
     ) {
         RtcSession session = getSession(sessionId);
+        Meeting meeting = session.getMeeting();
 
-        validateMeetingParticipant(session.getMeeting(), currentUserId);
+        validateMeetingParticipant(
+                meeting,
+                currentUserId
+        );
+        validateConfirmedMeeting(meeting);
+
+        LocalDateTime now = LocalDateTime.now();
 
         if (session.isEnded()) {
-            throw new IllegalStateException("이미 종료된 RTC 세션입니다.");
+            throw new CustomException(
+                    ErrorCode.SESSION_ALREADY_ENDED
+            );
+        }
+
+        if (session.isExpired(now)) {
+            sessionExpirationService.expire(
+                    session.getSessionId(),
+                    session.getUpdatedAt()
+            );
+
+            throw new CustomException(
+                    ErrorCode.SESSION_EXPIRED
+            );
         }
 
         signalHandler.closeConnection(
@@ -116,7 +149,7 @@ public class SessionService {
         return SessionLeaveResponse.builder()
                 .sessionId(session.getSessionId())
                 .status(session.getStatus())
-                .leftAt(LocalDateTime.now())
+                .leftAt(now)
                 .build();
     }
 
@@ -126,19 +159,97 @@ public class SessionService {
             Long currentUserId
     ) {
         RtcSession session = getSession(sessionId);
+        Meeting meeting = session.getMeeting();
 
-        validateEndPermission(session.getMeeting(), currentUserId);
+        validateMeetingParticipant(
+                meeting,
+                currentUserId
+        );
+        validateConfirmedMeeting(meeting);
 
-        session.end();
-        signalHandler.closeRoom(session.getRoomToken());
+        if (session.isEnded()) {
+            throw new CustomException(
+                    ErrorCode.SESSION_ALREADY_ENDED
+            );
+        }
 
-        return SessionEndResponse.from(session);
+        LocalDateTime endedAt = LocalDateTime.now();
+
+        int updatedCount =
+                sessionRepository.endIfUnchanged(
+                        session.getSessionId(),
+                        session.getUpdatedAt(),
+                        endedAt
+                );
+
+        if (updatedCount == 0) {
+            throw new SessionConcurrencyException(
+                    "다른 요청이 RTC 세션 상태를 먼저 변경했습니다."
+            );
+        }
+
+        RtcSession endedSession =
+                getSession(sessionId);
+
+        /*
+         * 이벤트는 현재 트랜잭션 커밋 이후 처리됩니다.
+         * DB 커밋 실패 시 WebSocket 방은 닫히지 않습니다.
+         */
+        eventPublisher.publishEvent(
+                new RtcSessionClosedEvent(
+                        endedSession.getRoomToken()
+                )
+        );
+
+        return SessionEndResponse.from(
+                endedSession
+        );
+    }
+
+    private SessionCreateResponse createExistingSessionResponse(
+            RtcSession session
+    ) {
+        if (session.isEnded()) {
+            throw new CustomException(
+                    ErrorCode.SESSION_ALREADY_ENDED
+            );
+        }
+
+        if (session.isExpired(LocalDateTime.now())) {
+            sessionExpirationService.expire(
+                    session.getSessionId(),
+                    session.getUpdatedAt()
+            );
+
+            throw new CustomException(
+                    ErrorCode.SESSION_EXPIRED
+            );
+        }
+
+        return SessionCreateResponse.from(
+                session,
+                joinBaseUrl
+                        + "/"
+                        + session.getSessionId()
+        );
+    }
+
+    private Meeting getMeeting(Long meetingId) {
+        return meetingRepository.findById(meetingId)
+                .orElseThrow(() ->
+                        new CustomException(
+                                ErrorCode.MEETING_NOT_FOUND
+                        )
+                );
     }
 
     private RtcSession getSession(Long sessionId) {
-        return sessionRepository.findById(sessionId)
+        return sessionRepository
+                .findWithMeetingById(sessionId)
                 .orElseThrow(() ->
-                        new IllegalArgumentException("존재하지 않는 RTC 세션입니다.")
+                        new CustomException(
+                                ErrorCode.SESSION_NOT_FOUND
+                        )
                 );
     }
 
@@ -146,38 +257,18 @@ public class SessionService {
             Meeting meeting,
             Long currentUserId
     ) {
-        Long tenantId = meeting.getTenant().getId();
-        Long agentId = meeting.getAgent().getId();
-
-        if (!tenantId.equals(currentUserId)
-                && !agentId.equals(currentUserId)) {
-            throw new SecurityException(
-                    "해당 RTC 세션에 접근할 권한이 없습니다."
+        if (!meeting.isParticipant(currentUserId)) {
+            throw new CustomException(
+                    ErrorCode.SESSION_ACCESS_DENIED
             );
         }
     }
 
-    private void validateEndPermission(
-            Meeting meeting,
-            Long currentUserId
-    ) {
-        validateMeetingParticipant(meeting, currentUserId);
-    }
-
-    private String createJoinUrl(RtcSession session) {
-        return joinBaseUrl + "/" + session.getSessionId();
-    }
-
-    private String createSignalingUrl(
-            RtcSession session,
-            String signalingAccessToken
-    ) {
-        return UriComponentsBuilder
-                .fromUriString(signalingUrl)
-                .queryParam("roomToken", session.getRoomToken())
-                .queryParam("accessToken", signalingAccessToken)
-                .build()
-                .encode()
-                .toUriString();
+    private void validateConfirmedMeeting(Meeting meeting) {
+        if (meeting.getStatus() != MeetingStatus.CONFIRMED) {
+            throw new CustomException(
+                    ErrorCode.INVALID_MEETING_STATUS
+            );
+        }
     }
 }
