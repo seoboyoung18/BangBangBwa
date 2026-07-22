@@ -17,6 +17,7 @@ public class SessionCreateResponse {
     private String joinUrl;
     private SessionStatus status;
     private LocalDateTime createdAt;
+    private LocalDateTime expiresAt;
 
     public static SessionCreateResponse from(
             RtcSession session,
@@ -29,6 +30,7 @@ public class SessionCreateResponse {
                 .joinUrl(joinUrl)
                 .status(session.getStatus())
                 .createdAt(session.getCreatedAt())
+                .expiresAt(session.getExpiresAt())
                 .build();
     }
 }

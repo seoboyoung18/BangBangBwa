@@ -22,6 +22,12 @@ import java.time.LocalDateTime;
                         name = "uq_session_room_token",
                         columnNames = "room_token"
                 )
+        },
+        indexes = {
+                @Index(
+                        name = "idx_session_status_expires_at",
+                        columnList = "status, expires_at"
+                )
         }
 )
 public class RtcSession {
@@ -49,11 +55,21 @@ public class RtcSession {
     @Column(name = "started_at")
     private LocalDateTime startedAt;
 
+    @Column(name = "expires_at")
+    private LocalDateTime expiresAt;
+
     @Column(name = "ended_at")
     private LocalDateTime endedAt;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    @Column(
+            name = "created_at",
+            nullable = false,
+            updatable = false
+    )
     private LocalDateTime createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private LocalDateTime updatedAt;
 
     private RtcSession(Meeting meeting, String roomToken) {
         this.meeting = meeting;
@@ -61,34 +77,23 @@ public class RtcSession {
         this.status = SessionStatus.CREATED;
     }
 
-    public static RtcSession create(Meeting meeting, String roomToken) {
+    public static RtcSession create(
+            Meeting meeting,
+            String roomToken
+    ) {
         return new RtcSession(meeting, roomToken);
     }
 
     @PrePersist
     private void prePersist() {
-        this.createdAt = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now();
+        this.createdAt = now;
+        this.updatedAt = now;
     }
 
-    public void start() {
-        if (isEnded()) {
-            throw new IllegalStateException("종료된 RTC 세션은 시작할 수 없습니다.");
-        }
-
-        if (this.startedAt == null) {
-            this.startedAt = LocalDateTime.now();
-        }
-
-        this.status = SessionStatus.ACTIVE;
-    }
-
-    public void end() {
-        if (isEnded()) {
-            return;
-        }
-
-        this.status = SessionStatus.ENDED;
-        this.endedAt = LocalDateTime.now();
+    public boolean isExpired(LocalDateTime now) {
+        return this.expiresAt != null
+                && !now.isBefore(this.expiresAt);
     }
 
     public boolean isEnded() {
