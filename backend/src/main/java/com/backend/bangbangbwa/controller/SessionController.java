@@ -8,6 +8,8 @@ import com.backend.bangbangbwa.domain.session.dto.SessionEndResponse;
 import com.backend.bangbangbwa.domain.session.dto.SessionJoinResponse;
 import com.backend.bangbangbwa.domain.session.dto.SessionLeaveResponse;
 import com.backend.bangbangbwa.domain.session.service.SessionService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api")
+@Tag(name = "Session", description = "세션 관련 API")
 public class SessionController {
 
     private final SessionService sessionService;
@@ -25,6 +28,7 @@ public class SessionController {
      * RTC 세션 생성
      */
     @PostMapping("/meetings/{meetingId}/session")
+    @Operation(summary = "세션 생성", description = "세션을 생성합니다.")
     public ResponseEntity<ApiResponse<SessionCreateResponse>> createSession(
             @PathVariable("meetingId") Long meetingId,
             Authentication authentication
@@ -51,6 +55,7 @@ public class SessionController {
      * RTC 세션 입장
      */
     @PostMapping("/sessions/{sessionId}/join")
+    @Operation(summary = "세션 입장", description = "세션을 입장합니다.")
     public ResponseEntity<ApiResponse<SessionJoinResponse>> joinSession(
             @PathVariable("sessionId") Long sessionId,
             Authentication authentication
@@ -75,6 +80,7 @@ public class SessionController {
      * RTC 세션 퇴장
      */
     @PostMapping("/sessions/{sessionId}/leave")
+    @Operation(summary = "세션 퇴장", description = "세션을 퇴장합니다.")
     public ResponseEntity<ApiResponse<SessionLeaveResponse>> leaveSession(
             @PathVariable("sessionId") Long sessionId,
             Authentication authentication
@@ -99,6 +105,7 @@ public class SessionController {
      * RTC 세션 종료
      */
     @PatchMapping("/sessions/{sessionId}/end")
+    @Operation(summary = "세션 종료", description = "세션을 종료합니다.")
     public ResponseEntity<ApiResponse<SessionEndResponse>> endSession(
             @PathVariable("sessionId") Long sessionId,
             Authentication authentication
