@@ -23,6 +23,7 @@ public class WebRTCConfig implements WebSocketConfigurer {
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry.addHandler(signalHandler, "/ws/signaling")
                 .addInterceptors(handshakeInterceptor)
+                //TODO : 프론트 주소만 허용하는 것으로 수정하기
                 .setAllowedOriginPatterns("*");
     }
 

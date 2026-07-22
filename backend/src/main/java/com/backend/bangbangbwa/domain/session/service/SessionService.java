@@ -1,9 +1,6 @@
 package com.backend.bangbangbwa.domain.session.service;
 
-import com.backend.bangbangbwa.common.exception.CustomException;
-import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.domain.meeting.entity.Meeting;
-import com.backend.bangbangbwa.domain.meeting.entity.MeetingStatus;
 import com.backend.bangbangbwa.domain.meeting.repository.MeetingRepository;
 import com.backend.bangbangbwa.domain.session.dto.SessionCreateResponse;
 import com.backend.bangbangbwa.domain.session.dto.SessionEndResponse;
@@ -12,10 +9,12 @@ import com.backend.bangbangbwa.domain.session.dto.SessionLeaveResponse;
 import com.backend.bangbangbwa.domain.session.entity.RtcSession;
 import com.backend.bangbangbwa.domain.session.repository.SessionRepository;
 import com.backend.bangbangbwa.domain.session.signaling.SignalHandler;
+import com.backend.bangbangbwa.domain.session.signaling.SignalingTokenService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -27,6 +26,7 @@ public class SessionService {
 
     private final SessionRepository sessionRepository;
     private final MeetingRepository meetingRepository;
+    private final SignalingTokenService signalingTokenService;
     private final SignalHandler signalHandler;
 
     @Value("${app.rtc.join-base-url}")
@@ -40,28 +40,18 @@ public class SessionService {
             Long meetingId,
             Long currentUserId
     ) {
-        /*
-         * Meeting 행에 비관적 락을 걸어 같은 Meeting에 대한
-         * 동시 세션 생성 요청을 직렬화합니다.
-         */
-        Meeting meeting = meetingRepository
-                .findAccessibleMeeting(meetingId, currentUserId)
+        Meeting meeting = meetingRepository.findById(meetingId)
                 .orElseThrow(() ->
-                        new CustomException(ErrorCode.MEETING_NOT_FOUND)
+                        new IllegalArgumentException("존재하지 않는 미팅입니다.")
                 );
 
-        validateConfirmedMeeting(meeting);
+        validateMeetingParticipant(meeting, currentUserId);
 
         RtcSession existingSession = sessionRepository
                 .findByMeeting_Id(meetingId)
                 .orElse(null);
 
-        // 같은 Meeting에 대한 재요청은 기존 세션을 반환합니다.
         if (existingSession != null) {
-            if (existingSession.isEnded()) {
-                throw new CustomException(ErrorCode.SESSION_ALREADY_ENDED);
-            }
-
             return SessionCreateResponse.from(
                     existingSession,
                     createJoinUrl(existingSession)
@@ -69,10 +59,7 @@ public class SessionService {
         }
 
         RtcSession savedSession = sessionRepository.save(
-                RtcSession.create(
-                        meeting,
-                        UUID.randomUUID().toString()
-                )
+                RtcSession.create(meeting, UUID.randomUUID().toString())
         );
 
         return SessionCreateResponse.from(
@@ -86,21 +73,26 @@ public class SessionService {
             Long sessionId,
             Long currentUserId
     ) {
-        RtcSession session = getSessionForUpdate(sessionId);
-        Meeting meeting = session.getMeeting();
+        RtcSession session = getSession(sessionId);
 
-        validateParticipant(meeting, currentUserId);
-        validateConfirmedMeeting(meeting);
+        validateMeetingParticipant(session.getMeeting(), currentUserId);
 
         if (session.isEnded()) {
-            throw new CustomException(ErrorCode.SESSION_ALREADY_ENDED);
+            throw new IllegalStateException(
+                    "이미 종료된 RTC 세션에는 입장할 수 없습니다."
+            );
         }
 
         session.start();
 
+        String signalingAccessToken = signalingTokenService.createToken(
+                currentUserId,
+                session.getRoomToken()
+        );
+
         return SessionJoinResponse.from(
                 session,
-                createSignalingUrl(session, currentUserId)
+                createSignalingUrl(session, signalingAccessToken)
         );
     }
 
@@ -108,17 +100,18 @@ public class SessionService {
             Long sessionId,
             Long currentUserId
     ) {
-        RtcSession session = sessionRepository
-                .findById(sessionId)
-                .orElseThrow(() ->
-                        new CustomException(ErrorCode.SESSION_NOT_FOUND)
-                );
+        RtcSession session = getSession(sessionId);
 
-        validateParticipant(session.getMeeting(), currentUserId);
+        validateMeetingParticipant(session.getMeeting(), currentUserId);
 
         if (session.isEnded()) {
-            throw new CustomException(ErrorCode.SESSION_ALREADY_ENDED);
+            throw new IllegalStateException("이미 종료된 RTC 세션입니다.");
         }
+
+        signalHandler.closeConnection(
+                session.getRoomToken(),
+                currentUserId
+        );
 
         return SessionLeaveResponse.builder()
                 .sessionId(session.getSessionId())
@@ -132,10 +125,9 @@ public class SessionService {
             Long sessionId,
             Long currentUserId
     ) {
-        RtcSession session = getSessionForUpdate(sessionId);
+        RtcSession session = getSession(sessionId);
 
-        // 현재 정책: Meeting 참여자라면 세션 종료 가능
-        validateParticipant(session.getMeeting(), currentUserId);
+        validateEndPermission(session.getMeeting(), currentUserId);
 
         session.end();
         signalHandler.closeRoom(session.getRoomToken());
@@ -143,45 +135,49 @@ public class SessionService {
         return SessionEndResponse.from(session);
     }
 
-    private RtcSession getSessionForUpdate(Long sessionId) {
-        return sessionRepository
-                .findByIdForUpdate(sessionId)
+    private RtcSession getSession(Long sessionId) {
+        return sessionRepository.findById(sessionId)
                 .orElseThrow(() ->
-                        new CustomException(ErrorCode.SESSION_NOT_FOUND)
+                        new IllegalArgumentException("존재하지 않는 RTC 세션입니다.")
                 );
     }
 
-    private void validateParticipant(
+    private void validateMeetingParticipant(
             Meeting meeting,
             Long currentUserId
     ) {
-        if (!meeting.isParticipant(currentUserId)) {
-            throw new CustomException(ErrorCode.SESSION_ACCESS_DENIED);
+        Long tenantId = meeting.getTenant().getId();
+        Long agentId = meeting.getAgent().getId();
+
+        if (!tenantId.equals(currentUserId)
+                && !agentId.equals(currentUserId)) {
+            throw new SecurityException(
+                    "해당 RTC 세션에 접근할 권한이 없습니다."
+            );
         }
     }
 
-    private void validateConfirmedMeeting(Meeting meeting) {
-        if (meeting.getStatus() != MeetingStatus.CONFIRMED) {
-            throw new CustomException(ErrorCode.INVALID_MEETING_STATUS);
-        }
+    private void validateEndPermission(
+            Meeting meeting,
+            Long currentUserId
+    ) {
+        validateMeetingParticipant(meeting, currentUserId);
+    }
+
+    private String createJoinUrl(RtcSession session) {
+        return joinBaseUrl + "/" + session.getSessionId();
     }
 
     private String createSignalingUrl(
             RtcSession session,
-            Long currentUserId
+            String signalingAccessToken
     ) {
-        return signalingUrl
-                + "?roomToken="
-                + session.getRoomToken()
-                + "&userId="
-                + currentUserId;
-    }
-
-    private String createJoinUrl(RtcSession session) {
-        return joinBaseUrl
-                + "/"
-                + session.getSessionId()
-                + "?roomToken="
-                + session.getRoomToken();
+        return UriComponentsBuilder
+                .fromUriString(signalingUrl)
+                .queryParam("roomToken", session.getRoomToken())
+                .queryParam("accessToken", signalingAccessToken)
+                .build()
+                .encode()
+                .toUriString();
     }
 }

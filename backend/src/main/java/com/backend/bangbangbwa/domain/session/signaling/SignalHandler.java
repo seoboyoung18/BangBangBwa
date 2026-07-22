@@ -2,13 +2,13 @@ package com.backend.bangbangbwa.domain.session.signaling;
 
 import com.backend.bangbangbwa.domain.session.signaling.dto.SignalMessage;
 import com.backend.bangbangbwa.domain.session.signaling.dto.SignalType;
-import tools.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.util.Map;
@@ -23,7 +23,8 @@ public class SignalHandler extends TextWebSocketHandler {
     private final ObjectMapper objectMapper;
 
     // roomToken -> (userId -> WebSocketSession)
-    private final Map<String, Map<Long, WebSocketSession>> rooms = new ConcurrentHashMap<>();
+    private final Map<String, Map<Long, WebSocketSession>> rooms =
+            new ConcurrentHashMap<>();
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
@@ -38,12 +39,16 @@ public class SignalHandler extends TextWebSocketHandler {
         synchronized (room) {
             WebSocketSession previous = room.get(userId);
             if (previous != null && previous.isOpen()) {
-                previous.close(CloseStatus.NORMAL.withReason("새 연결로 교체되었습니다."));
+                previous.close(
+                        CloseStatus.NORMAL.withReason("새 연결로 교체되었습니다.")
+                );
             }
 
             if (!room.containsKey(userId) && room.size() >= MAX_PEERS) {
                 send(session, SignalMessage.error("1:1 RTC 방의 정원이 초과되었습니다."));
-                session.close(CloseStatus.POLICY_VIOLATION.withReason("Room is full"));
+                session.close(
+                        CloseStatus.POLICY_VIOLATION.withReason("Room is full")
+                );
                 return;
             }
 
@@ -56,8 +61,7 @@ public class SignalHandler extends TextWebSocketHandler {
             send(session, SignalMessage.joined(userId, peerId));
 
             if (peerId != null) {
-                WebSocketSession peerSession = room.get(peerId);
-                send(peerSession, SignalMessage.peerJoined(userId));
+                send(room.get(peerId), SignalMessage.peerJoined(userId));
             }
         }
     }
@@ -114,7 +118,7 @@ public class SignalHandler extends TextWebSocketHandler {
     public void afterConnectionClosed(
             WebSocketSession session,
             CloseStatus status
-    ) throws Exception {
+    ) throws IOException {
         removeSession(session);
     }
 
@@ -122,10 +126,44 @@ public class SignalHandler extends TextWebSocketHandler {
     public void handleTransportError(
             WebSocketSession session,
             Throwable exception
-    ) throws Exception {
+    ) throws IOException {
         removeSession(session);
         if (session.isOpen()) {
             session.close(CloseStatus.SERVER_ERROR);
+        }
+    }
+
+    /**
+     * leave API에서 특정 사용자만 실제로 퇴장시킵니다.
+     */
+    public boolean closeConnection(String roomToken, Long userId) {
+        Map<Long, WebSocketSession> room = rooms.get(roomToken);
+        if (room == null) {
+            return false;
+        }
+
+        WebSocketSession session = room.get(userId);
+        if (session == null) {
+            return false;
+        }
+
+        try {
+            // close 호출 후 afterConnectionClosed에서 방 제거 및 peerLeft 알림 처리
+            if (session.isOpen()) {
+                session.close(
+                        CloseStatus.NORMAL.withReason("사용자가 RTC 세션에서 퇴장했습니다.")
+                );
+            } else {
+                removeSession(session);
+            }
+            return true;
+        } catch (IOException exception) {
+            try {
+                removeSession(session);
+            } catch (IOException ignored) {
+                // 연결 정리 중 발생한 예외는 이미 종료된 연결로 간주
+            }
+            return false;
         }
     }
 
@@ -138,7 +176,9 @@ public class SignalHandler extends TextWebSocketHandler {
         room.values().forEach(session -> {
             try {
                 if (session.isOpen()) {
-                    session.close(CloseStatus.NORMAL.withReason("RTC 세션이 종료되었습니다."));
+                    session.close(
+                            CloseStatus.NORMAL.withReason("RTC 세션이 종료되었습니다.")
+                    );
                 }
             } catch (IOException ignored) {
                 // 이미 끊어진 연결은 무시
@@ -155,7 +195,10 @@ public class SignalHandler extends TextWebSocketHandler {
             return;
         }
 
-        room.remove(userId, session);
+        boolean removed = room.remove(userId, session);
+        if (!removed) {
+            return;
+        }
 
         for (WebSocketSession peerSession : room.values()) {
             send(peerSession, SignalMessage.peerLeft(userId));
