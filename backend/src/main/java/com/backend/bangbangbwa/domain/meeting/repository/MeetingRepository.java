@@ -144,6 +144,12 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
             MeetingStatus status
     );
 
+    boolean existsByTenant_IdAndScheduledAtAndStatusAndDeletedAtIsNull(
+            Long tenantId,
+            LocalDateTime scheduledAt,
+            MeetingStatus status
+    );
+
     @EntityGraph(attributePaths = {
             "tenant",
             "agent"

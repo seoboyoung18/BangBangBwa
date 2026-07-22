@@ -45,6 +45,12 @@ public class MeetingService {
                         )
                 );
 
+        if (!tenant.isTenant()) {
+            throw new CustomException(
+                    ErrorCode.PROPERTY_ACCESS_DENIED
+            );
+        }
+
         Property property = propertyRepository
                 .findByIdAndDeletedAtIsNull(propertyId)
                 .orElseThrow(() ->
@@ -241,6 +247,14 @@ public class MeetingService {
                 MeetingStatus.REQUESTED
         );
 
+        User tenant = userRepository
+                .findUserForScheduleUpdate(
+                        meeting.getTenant().getId()
+                )
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.USER_NOT_FOUND)
+                );
+
         LocalDateTime scheduledAt = switch (preferredRank) {
             case 1 -> meeting.getPreferredAt1();
             case 2 -> meeting.getPreferredAt2();
@@ -252,13 +266,23 @@ public class MeetingService {
             throw new CustomException(ErrorCode.INVALID_REQUEST);
         }
 
-        //중개사가 일시가 겹치는 다른 일정이 있다면? -> 아직 완벽히 고립시킨 것은 아님. 추후 DB 차원의 UNIQUE 제약 필요.
-        boolean timeConflict = meetingRepository.existsByAgent_IdAndScheduledAtAndStatusAndDeletedAtIsNull(
-                agentId,
-                scheduledAt,
-                MeetingStatus.CONFIRMED
-        );
-        if(timeConflict){
+        boolean agentTimeConflict =
+                meetingRepository
+                        .existsByAgent_IdAndScheduledAtAndStatusAndDeletedAtIsNull(
+                                agentId,
+                                scheduledAt,
+                                MeetingStatus.CONFIRMED
+                        );
+
+        boolean tenantTimeConflict =
+                meetingRepository
+                        .existsByTenant_IdAndScheduledAtAndStatusAndDeletedAtIsNull(
+                                tenant.getId(),
+                                scheduledAt,
+                                MeetingStatus.CONFIRMED
+                        );
+
+        if (agentTimeConflict || tenantTimeConflict) {
             throw new CustomException(
                     ErrorCode.MEETING_SCHEDULE_CONFLICT
             );
