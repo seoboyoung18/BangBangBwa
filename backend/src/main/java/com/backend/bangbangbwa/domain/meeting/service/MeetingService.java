@@ -208,6 +208,8 @@ public class MeetingService {
                         : null
         );
 
+        meetingRepository.flush();
+
         return MeetingResponse.from(meeting);
     }
 
