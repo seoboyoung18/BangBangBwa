@@ -11,6 +11,7 @@ import com.backend.bangbangbwa.domain.property.dto.PropertySummaryResponse;
 import com.backend.bangbangbwa.domain.property.service.PropertyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springdoc.core.annotations.ParameterObject;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -67,13 +68,27 @@ public class PropertyController {
     @Operation(summary = "매물 목록 조회", description = "조건에 맞는 매물 목록을 조회합니다")
     public ResponseEntity<ApiResponse<Page<PropertySummaryResponse>>>
     getProperties(
-            @ModelAttribute PropertySearchRequest request,
-            @PageableDefault(
+            @RequestParam(required = false) String query,
+            @RequestParam(required = false) String sigungu,
+            @RequestParam(required = false) String transactionType,
+            @RequestParam(required = false) String roomType,
+            @RequestParam(required = false) Integer minDeposit,
+            @RequestParam(required = false) Integer maxDeposit,
+            @ParameterObject @PageableDefault(
                     size = 20,
                     sort = "createdAt",
                     direction = Sort.Direction.DESC
             ) Pageable pageable
     ) {
+        PropertySearchRequest request = new PropertySearchRequest(
+                query,
+                sigungu,
+                transactionType,
+                roomType,
+                minDeposit,
+                maxDeposit
+        );
+
         Page<PropertySummaryResponse> response =
                 propertyService.getProperties(
                         request,
@@ -96,7 +111,7 @@ public class PropertyController {
     public ResponseEntity<ApiResponse<Page<PropertySummaryResponse>>>
     getMyProperties(
             @AuthenticationPrincipal Jwt jwt,
-            @PageableDefault(
+            @ParameterObject @PageableDefault(
                     size = 20,
                     sort = "createdAt",
                     direction = Sort.Direction.DESC
