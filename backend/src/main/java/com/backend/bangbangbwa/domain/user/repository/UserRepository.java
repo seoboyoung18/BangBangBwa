@@ -26,6 +26,17 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
+        SELECT u
+        FROM User u
+        WHERE u.id = :userId
+          AND u.deletedAt IS NULL
+        """)
+    Optional<User> findUserForScheduleUpdate(
+            @Param("userId") Long userId
+    );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
         SELECT agent
         FROM Meeting meeting
         JOIN meeting.agent agent
