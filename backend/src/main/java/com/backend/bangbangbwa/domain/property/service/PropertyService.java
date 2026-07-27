@@ -7,6 +7,7 @@ import com.backend.bangbangbwa.domain.property.dto.PropertyCreateRequest;
 import com.backend.bangbangbwa.domain.property.dto.PropertyDetailResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertyMapResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertySearchRequest;
+import com.backend.bangbangbwa.domain.property.dto.PropertyUpdateRequest;
 import com.backend.bangbangbwa.domain.property.dto.PropertyImageResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertySummaryResponse;
 import com.backend.bangbangbwa.domain.property.entity.Property;
@@ -96,6 +97,82 @@ public class PropertyService {
         return PropertyDetailResponse.from(
                 propertyRepository.save(property)
         );
+    }
+
+    @Transactional
+    public PropertyDetailResponse updateProperty(
+            Long propertyId,
+            Long userId,
+            PropertyUpdateRequest request
+    ) {
+        Property property = propertyRepository
+                .findByIdAndDeletedAtIsNull(propertyId)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.PROPERTY_NOT_FOUND)
+                );
+
+        if (!property.getRegistrant().getId().equals(userId)) {
+            throw new CustomException(ErrorCode.PROPERTY_ACCESS_DENIED);
+        }
+
+        TransactionType transactionType = request.getTransactionType() != null
+                ? TransactionType.from(request.getTransactionType())
+                : property.getTransactionType();
+
+        RoomType roomType = request.getRoomType() != null
+                ? RoomType.from(request.getRoomType())
+                : property.getRoomType();
+
+        Integer floor = request.getFloor() != null
+                ? request.getFloor()
+                : property.getFloor();
+        Integer totalFloor = request.getTotalFloor() != null
+                ? request.getTotalFloor()
+                : property.getTotalFloor();
+        validateFloor(floor, totalFloor);
+
+        Integer monthlyRent = request.getMonthlyRent() != null
+                ? request.getMonthlyRent()
+                : property.getMonthlyRent();
+        if (transactionType == TransactionType.MONTHLY_RENT) {
+            if (monthlyRent == null || monthlyRent <= 0) {
+                throw new CustomException(ErrorCode.MONTHLY_RENT_REQUIRED);
+            }
+        } else {
+            if (request.getMonthlyRent() != null && request.getMonthlyRent() != 0) {
+                throw new CustomException(ErrorCode.INVALID_REQUEST);
+            }
+            monthlyRent = 0;
+        }
+
+        property.update(
+                request.getTitle(),
+                transactionType,
+                roomType,
+                request.getDeposit(),
+                monthlyRent,
+                request.getMaintenanceFee(),
+                request.getSigungu(),
+                request.getDong(),
+                request.getLotNumber(),
+                request.getRoadAddress(),
+                request.getComplexName(),
+                request.getBuiltYear(),
+                request.getLatitude(),
+                request.getLongitude(),
+                request.getArea(),
+                request.getFloor(),
+                request.getTotalFloor(),
+                request.getDescription()
+        );
+
+        List<PropertyImageResponse> images = propertyImageRepository
+                .findByPropertyIdOrderBySequenceAsc(propertyId)
+                .stream()
+                .map(PropertyImageResponse::from)
+                .toList();
+
+        return PropertyDetailResponse.from(property, images);
     }
 
     @Transactional
