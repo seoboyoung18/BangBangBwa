@@ -4,13 +4,17 @@ import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.domain.oauth.dto.OAuthUserInfo;
 import com.backend.bangbangbwa.domain.oauth.service.OAuthAccountService;
+import com.backend.bangbangbwa.domain.oauth.service.S3ImageService;
 import com.backend.bangbangbwa.domain.user.dto.UserResponse;
 import com.backend.bangbangbwa.domain.oauth.entity.OAuthAccount;
+import com.backend.bangbangbwa.domain.user.dto.UserUpdateRequest;
 import com.backend.bangbangbwa.domain.user.entity.User;
 import com.backend.bangbangbwa.domain.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
 import java.util.List;
 
 @Service
@@ -20,7 +24,7 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final OAuthAccountService oauthAccountService;
-
+    private final S3ImageService s3ImageService;
     /**
      * 소셜 로그인 최초 가입 사용자 생성
      */
@@ -44,6 +48,91 @@ public class UserService {
                 oauthAccountService.findAllByUserId(userId);
 
         return UserResponse.of(user, oauthAccounts);
+    }
+
+    /**
+     * 내 정보 수정 (닉네임, 핸드폰 번호, 생년월일)
+     */
+    @Transactional
+    public UserResponse updateMyInfo(
+            Long userId,
+            UserUpdateRequest request
+    ) {
+        User user = getActiveUser(userId);
+
+        // 닉네임 변경 요청이 있는 경우
+        if (request.getNickname() != null
+                && !request.getNickname().equals(user.getNickname())) {
+
+            boolean exists =
+                    userRepository.existsByNicknameAndDeletedAtIsNullAndIdNot(
+                            request.getNickname(),
+                            userId
+                    );
+
+            if (exists) {
+                throw new CustomException(
+                        ErrorCode.NICKNAME_ALREADY_EXISTS
+                );
+            }
+        }
+
+        user.update(
+                request.getNickname(),
+                request.getBirth(),
+                request.getPhone()
+        );
+
+        List<OAuthAccount> oauthAccounts =
+                oauthAccountService.findAllByUserId(userId);
+
+        return UserResponse.of(user, oauthAccounts);
+    }
+
+    /**
+     * 프로필 이미지 수정
+     */
+    @Transactional
+    public String updateProfileImage(
+            Long userId,
+            MultipartFile file
+    ) {
+        getActiveUser(userId);
+
+        OAuthAccount oauthAccount =
+                oauthAccountService.getByUserId(userId);
+
+        String previousImageUrl =
+                oauthAccount.getProfileImage();
+
+        String uploadedImageUrl =
+                s3ImageService.uploadProfileImage(
+                        userId,
+                        file
+                );
+
+        deletePreviousServiceImage(
+                previousImageUrl,
+                uploadedImageUrl
+        );
+
+        return uploadedImageUrl;
+    }
+
+    private void deletePreviousServiceImage(
+            String previousImageUrl,
+            String uploadedImageUrl
+    ) {
+        if (previousImageUrl == null
+                || previousImageUrl.equals(uploadedImageUrl)) {
+            return;
+        }
+
+        /*
+         * 카카오나 구글에서 받은 외부 URL은 삭제하지 않고,
+         * 우리 S3 버킷에 올라간 기존 이미지만 삭제합니다.
+         */
+        s3ImageService.delete(previousImageUrl);
     }
 
     /**

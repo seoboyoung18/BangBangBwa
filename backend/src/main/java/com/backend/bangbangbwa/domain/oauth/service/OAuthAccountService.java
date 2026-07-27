@@ -1,5 +1,7 @@
 package com.backend.bangbangbwa.domain.oauth.service;
 
+import com.backend.bangbangbwa.common.exception.CustomException;
+import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.domain.oauth.dto.OAuthUserInfo;
 import com.backend.bangbangbwa.domain.oauth.entity.OAuthAccount;
 import com.backend.bangbangbwa.domain.oauth.entity.OAuthProvider;
@@ -52,14 +54,14 @@ public class OAuthAccountService {
     }
 
     @Transactional
-    public void updateProfile(
-            OAuthAccount oauthAccount,
-            OAuthUserInfo userInfo
-    ) {
-        oauthAccount.updateOAuthProfile(
-                userInfo.getEmail(),
-                userInfo.getProfileImage()
-        );
+    public OAuthAccount getByUserId(Long userId) {
+        return oauthAccountRepository
+                .findFirstByUserId(userId)
+                .orElseThrow(
+                        () -> new CustomException(
+                                ErrorCode.OAUTH_ACCOUNT_NOT_FOUND
+                        )
+                );
     }
 
     @Transactional

@@ -86,16 +86,11 @@ public class User {
 
     public void update(
             String nickname,
-            String name,
             LocalDate birth,
             String phone
     ) {
         if (StringUtils.hasText(nickname)) {
             this.nickname = nickname;
-        }
-
-        if (StringUtils.hasText(name)) {
-            this.name = name;
         }
 
         if (birth != null) {

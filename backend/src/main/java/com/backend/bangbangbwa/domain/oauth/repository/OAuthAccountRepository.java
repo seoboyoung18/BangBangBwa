@@ -15,6 +15,10 @@ public interface OAuthAccountRepository
             String providerId
     );
 
+    Optional<OAuthAccount> findFirstByUserId(
+            Long userId
+    );
+
     List<OAuthAccount> findAllByUserId(Long userId);
 
     void deleteAllByUserId(Long userId);

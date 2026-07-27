@@ -42,6 +42,7 @@ public class OAuthLoginService {
                         userInfo.getProviderId()
                 );
 
+        // 최초 가입
         if (optionalOAuthAccount.isEmpty()) {
             User user =
                     userService.createFromOAuth(userInfo);
@@ -55,6 +56,7 @@ public class OAuthLoginService {
             return LoginResult.of(user, true);
         }
 
+        // 기존 사용자 로그인
         OAuthAccount oauthAccount =
                 optionalOAuthAccount.get();
 
@@ -65,11 +67,6 @@ public class OAuthLoginService {
                     ErrorCode.USER_ALREADY_DELETED
             );
         }
-
-        oauthAccountService.updateProfile(
-                oauthAccount,
-                userInfo
-        );
 
         return LoginResult.of(user, false);
     }

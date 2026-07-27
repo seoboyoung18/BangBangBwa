@@ -13,6 +13,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByIdAndDeletedAtIsNull(Long userId);
 
+    boolean existsByNicknameAndDeletedAtIsNullAndIdNot(String nickname,Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
         SELECT u
