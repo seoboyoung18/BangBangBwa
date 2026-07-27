@@ -18,6 +18,7 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -160,6 +161,82 @@ public class Property {
     @PreUpdate
     private void preUpdate() {
         this.updatedAt = LocalDateTime.now();
+    }
+
+    public void update(
+            String title,
+            TransactionType transactionType,
+            RoomType roomType,
+            Integer deposit,
+            Integer monthlyRent,
+            Integer maintenanceFee,
+            String sigungu,
+            String dong,
+            String lotNumber,
+            String roadAddress,
+            String complexName,
+            Integer builtYear,
+            BigDecimal latitude,
+            BigDecimal longitude,
+            Double area,
+            Integer floor,
+            Integer totalFloor,
+            String description
+    ) {
+        if (StringUtils.hasText(title)) {
+            this.title = title;
+        }
+        if (transactionType != null) {
+            this.transactionType = transactionType;
+        }
+        if (roomType != null) {
+            this.roomType = roomType;
+        }
+        if (deposit != null) {
+            this.deposit = deposit;
+        }
+        if (monthlyRent != null) {
+            this.monthlyRent = monthlyRent;
+        }
+        if (maintenanceFee != null) {
+            this.maintenanceFee = maintenanceFee;
+        }
+        if (StringUtils.hasText(sigungu)) {
+            this.sigungu = sigungu;
+        }
+        if (StringUtils.hasText(dong)) {
+            this.dong = dong;
+        }
+        if (lotNumber != null) {
+            this.lotNumber = lotNumber;
+        }
+        if (roadAddress != null) {
+            this.roadAddress = roadAddress;
+        }
+        if (complexName != null) {
+            this.complexName = complexName;
+        }
+        if (builtYear != null) {
+            this.builtYear = builtYear;
+        }
+        if (latitude != null) {
+            this.latitude = latitude;
+        }
+        if (longitude != null) {
+            this.longitude = longitude;
+        }
+        if (area != null) {
+            this.area = area;
+        }
+        if (floor != null) {
+            this.floor = floor;
+        }
+        if (totalFloor != null) {
+            this.totalFloor = totalFloor;
+        }
+        if (description != null) {
+            this.description = description;
+        }
     }
 
     public void delete() {
