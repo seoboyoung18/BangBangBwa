@@ -45,6 +45,12 @@ public enum ErrorCode {
     IMAGE_COUNT_EXCEEDED(400, "매물당 최대 10장까지 등록할 수 있습니다."),
     STORAGE_NOT_CONFIGURED(503, "이미지 저장소가 아직 설정되지 않았습니다."),
 
+    // Session
+    SESSION_NOT_FOUND(404, "존재하지 않는 RTC 세션입니다."),
+    SESSION_ACCESS_DENIED(403, "해당 RTC 세션에 접근할 권한이 없습니다."),
+    SESSION_ALREADY_ENDED(409, "이미 종료된 RTC 세션입니다."),
+    SESSION_EXPIRED(409, "세션이 만료되었습니다."),
+
     // Common
     INVALID_REQUEST(400, "잘못된 요청입니다."),
     INTERNAL_SERVER_ERROR(500, "서버 내부 오류가 발생했습니다.");
