@@ -145,6 +145,18 @@ public class PropertyService {
             monthlyRent = 0;
         }
 
+        boolean transactionTypeChanged =
+                request.getTransactionType() != null
+                        && transactionType != property.getTransactionType();
+        if (transactionTypeChanged && request.getDeposit() == null) {
+            throw new CustomException(ErrorCode.DEPOSIT_REQUIRED);
+        }
+
+        if ((request.getLatitude() == null)
+                != (request.getLongitude() == null)) {
+            throw new CustomException(ErrorCode.INVALID_REQUEST);
+        }
+
         property.update(
                 request.getTitle(),
                 transactionType,
@@ -161,8 +173,8 @@ public class PropertyService {
                 request.getLatitude(),
                 request.getLongitude(),
                 request.getArea(),
-                request.getFloor(),
-                request.getTotalFloor(),
+                floor,
+                totalFloor,
                 request.getDescription()
         );
 
