@@ -70,6 +70,7 @@ public interface PropertyRepository extends JpaRepository<Property, Long> {
             SELECT DISTINCT p.sigungu FROM Property p
             WHERE p.deletedAt IS NULL
               AND p.sigungu IS NOT NULL
+              AND TRIM(p.sigungu) <> ''
             ORDER BY p.sigungu
             """)
     List<String> findDistinctSigungu();
