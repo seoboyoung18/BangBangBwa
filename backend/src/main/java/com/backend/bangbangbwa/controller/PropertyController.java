@@ -90,6 +90,23 @@ public class PropertyController {
         );
     }
 
+    @DeleteMapping("/{propertyId:\\d+}")
+    @Operation(summary = "매물 삭제", description = "중개사가 자신이 등록한 매물을 삭제합니다")
+    public ResponseEntity<ApiResponse<Void>>
+    deleteProperty(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long propertyId
+    ) {
+        propertyService.deleteProperty(
+                propertyId,
+                extractUserId(jwt)
+        );
+
+        return ResponseEntity.ok(
+                ApiResponse.success("매물 삭제가 완료되었습니다.")
+        );
+    }
+
     @PostMapping("/{propertyId:\\d+}/images")
     @Operation(summary = "매물 이미지 업로드", description = "중개사가 매물에 이미지를 업로드합니다")
     public ResponseEntity<ApiResponse<List<PropertyImageResponse>>>
