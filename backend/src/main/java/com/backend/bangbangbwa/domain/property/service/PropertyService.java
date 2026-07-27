@@ -44,6 +44,7 @@ public class PropertyService {
     private final ApplicationEventPublisher eventPublisher;
 
     private static final int MAX_IMAGES_PER_PROPERTY = 10;
+    private static final long MAX_IMAGE_FILE_SIZE = 10L * 1024 * 1024;
 
     @Transactional
     public PropertyDetailResponse createProperty(
@@ -142,7 +143,7 @@ public class PropertyService {
     @Transactional
     public void deleteImage(Long propertyId, Long imageId, Long userId) {
         Property property = propertyRepository
-                .findByIdAndDeletedAtIsNull(propertyId)
+                .findByIdForUpdate(propertyId)
                 .orElseThrow(() ->
                         new CustomException(ErrorCode.PROPERTY_NOT_FOUND)
                 );
@@ -157,10 +158,15 @@ public class PropertyService {
                         new CustomException(ErrorCode.IMAGE_NOT_FOUND)
                 );
 
+        int deletedSequence = image.getSequence();
+        String imageUrl = image.getImageUrl();
+
         propertyImageRepository.delete(image);
-        eventPublisher.publishEvent(
-                new PropertyImageDeletedEvent(image.getImageUrl())
+        propertyImageRepository.shiftSequenceAfterDeletion(
+                propertyId,
+                deletedSequence
         );
+        eventPublisher.publishEvent(new PropertyImageDeletedEvent(imageUrl));
     }
 
     public Page<PropertySummaryResponse> getProperties(
@@ -245,6 +251,9 @@ public class PropertyService {
             String type = file.getContentType();
             if (file.isEmpty() || type == null || !type.startsWith("image/")) {
                 throw new CustomException(ErrorCode.INVALID_IMAGE_TYPE);
+            }
+            if (file.getSize() > MAX_IMAGE_FILE_SIZE) {
+                throw new CustomException(ErrorCode.IMAGE_SIZE_EXCEEDED);
             }
         }
     }
