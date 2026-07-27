@@ -3,9 +3,11 @@ package com.backend.bangbangbwa.domain.property.repository;
 import com.backend.bangbangbwa.domain.property.entity.Property;
 import com.backend.bangbangbwa.domain.property.entity.RoomType;
 import com.backend.bangbangbwa.domain.property.entity.TransactionType;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -16,6 +18,14 @@ import java.util.Optional;
 public interface PropertyRepository extends JpaRepository<Property, Long> {
 
     Optional<Property> findByIdAndDeletedAtIsNull(Long propertyId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT p FROM Property p
+            WHERE p.id = :id
+              AND p.deletedAt IS NULL
+            """)
+    Optional<Property> findByIdForUpdate(@Param("id") Long id);
 
     Page<Property> findByRegistrantIdAndDeletedAtIsNull(Long registrantId, Pageable pageable);
 
