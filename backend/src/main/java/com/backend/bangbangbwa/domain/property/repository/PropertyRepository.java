@@ -65,4 +65,12 @@ public interface PropertyRepository extends JpaRepository<Property, Long> {
             @Param("swLng") BigDecimal swLng,
             @Param("neLng") BigDecimal neLng
     );
+
+    @Query("""
+            SELECT DISTINCT p.sigungu FROM Property p
+            WHERE p.deletedAt IS NULL
+              AND p.sigungu IS NOT NULL
+            ORDER BY p.sigungu
+            """)
+    List<String> findDistinctSigungu();
 }

@@ -2,6 +2,7 @@ package com.backend.bangbangbwa.domain.property.service;
 
 import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
+import com.backend.bangbangbwa.domain.property.dto.FilterOptionResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertyCreateRequest;
 import com.backend.bangbangbwa.domain.property.dto.PropertyDetailResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertyMapResponse;
@@ -30,6 +31,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 @Service
@@ -241,6 +243,20 @@ public class PropertyService {
                 .stream()
                 .map(PropertyMapResponse::from)
                 .toList();
+    }
+
+    public FilterOptionResponse getFilterOptions() {
+        List<String> transactionTypes = Arrays.stream(TransactionType.values())
+                .map(TransactionType::getValue)
+                .toList();
+
+        List<String> roomTypes = Arrays.stream(RoomType.values())
+                .map(RoomType::getValue)
+                .toList();
+
+        List<String> sigungus = propertyRepository.findDistinctSigungu();
+
+        return FilterOptionResponse.of(transactionTypes, roomTypes, sigungus);
     }
 
     private void validateImages(List<MultipartFile> files) {

@@ -3,6 +3,7 @@ package com.backend.bangbangbwa.controller;
 import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.common.response.ApiResponse;
+import com.backend.bangbangbwa.domain.property.dto.FilterOptionResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertyCreateRequest;
 import com.backend.bangbangbwa.domain.property.dto.PropertyDetailResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertyImageResponse;
@@ -226,6 +227,20 @@ public class PropertyController {
         return ResponseEntity.ok(
                 ApiResponse.success(
                         "매물 상세 조회가 완료되었습니다.",
+                        response
+                )
+        );
+    }
+
+    @GetMapping("/filters")
+    @Operation(summary = "매물 필터 옵션 조회", description = "매물 검색 필터에 사용할 옵션 목록을 조회합니다")
+    public ResponseEntity<ApiResponse<FilterOptionResponse>>
+    getFilterOptions() {
+        FilterOptionResponse response = propertyService.getFilterOptions();
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "매물 필터 옵션 조회가 완료되었습니다.",
                         response
                 )
         );
