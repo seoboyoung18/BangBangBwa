@@ -15,6 +15,12 @@ spring:
       hibernate:
         format_sql: true
 
+cloud:
+  aws:
+    region: ap-northeast-2
+    s3:
+      bucket: ${AWS_S3_BUCKET}
+
 jwt:
   secret: ${JWT_SECRET}
   access-token-expiration: 3600000
