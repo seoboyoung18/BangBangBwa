@@ -8,14 +8,18 @@ import com.backend.bangbangbwa.domain.property.dto.PropertyDetailResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertyMapResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertySearchRequest;
 import com.backend.bangbangbwa.domain.property.dto.PropertyUpdateRequest;
+import com.backend.bangbangbwa.domain.property.dto.PropertyEnvironmentRequest;
+import com.backend.bangbangbwa.domain.property.dto.PropertyEnvironmentResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertyImageResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertySummaryResponse;
 import com.backend.bangbangbwa.domain.property.entity.Property;
+import com.backend.bangbangbwa.domain.property.entity.PropertyEnvironment;
 import com.backend.bangbangbwa.domain.property.entity.PropertyImage;
 import com.backend.bangbangbwa.domain.property.entity.RoomType;
 import com.backend.bangbangbwa.domain.property.entity.TransactionType;
 import com.backend.bangbangbwa.domain.property.event.PropertyImageDeletedEvent;
 import com.backend.bangbangbwa.domain.property.event.PropertyImageUploadedEvent;
+import com.backend.bangbangbwa.domain.property.repository.PropertyEnvironmentRepository;
 import com.backend.bangbangbwa.domain.property.repository.PropertyImageRepository;
 import com.backend.bangbangbwa.domain.property.repository.PropertyRepository;
 import com.backend.bangbangbwa.domain.property.storage.StorageService;
@@ -42,6 +46,7 @@ public class PropertyService {
 
     private final PropertyRepository propertyRepository;
     private final PropertyImageRepository propertyImageRepository;
+    private final PropertyEnvironmentRepository propertyEnvironmentRepository;
     private final UserRepository userRepository;
     private final StorageService storageService;
     private final ApplicationEventPublisher eventPublisher;
@@ -95,9 +100,13 @@ public class PropertyService {
                 .description(request.getDescription())
                 .build();
 
-        return PropertyDetailResponse.from(
-                propertyRepository.save(property)
-        );
+        Property saved = propertyRepository.save(property);
+
+        if (request.getEnvironment() != null) {
+            saveEnvironment(saved, request.getEnvironment());
+        }
+
+        return toDetailResponse(saved);
     }
 
     @Transactional
@@ -168,13 +177,7 @@ public class PropertyService {
                 request.getDescription()
         );
 
-        List<PropertyImageResponse> images = propertyImageRepository
-                .findByPropertyIdOrderBySequenceAsc(propertyId)
-                .stream()
-                .map(PropertyImageResponse::from)
-                .toList();
-
-        return PropertyDetailResponse.from(property, images);
+        return toDetailResponse(property);
     }
 
     @Transactional
@@ -308,13 +311,7 @@ public class PropertyService {
                         )
                 );
 
-        List<PropertyImageResponse> images = propertyImageRepository
-                .findByPropertyIdOrderBySequenceAsc(propertyId)
-                .stream()
-                .map(PropertyImageResponse::from)
-                .toList();
-
-        return PropertyDetailResponse.from(property, images);
+        return toDetailResponse(property);
     }
 
     public Page<PropertySummaryResponse> getMyProperties(
@@ -351,6 +348,46 @@ public class PropertyService {
         List<String> sigungus = propertyRepository.findDistinctSigungu();
 
         return FilterOptionResponse.of(transactionTypes, roomTypes, sigungus);
+    }
+
+    private void saveEnvironment(
+            Property property,
+            PropertyEnvironmentRequest request
+    ) {
+        PropertyEnvironment environment = PropertyEnvironment.builder()
+                .property(property)
+                .nearestStationName(request.getNearestStationName())
+                .stationDistanceMeter(request.getStationDistanceMeter())
+                .stationWalkingMinutes(request.getStationWalkingMinutes())
+                .convenienceStoreCount(request.getConvenienceStoreCount())
+                .martCount(request.getMartCount())
+                .hospitalCount(request.getHospitalCount())
+                .pharmacyCount(request.getPharmacyCount())
+                .cafeCount(request.getCafeCount())
+                .policeCount(request.getPoliceCount())
+                .parkCount(request.getParkCount())
+                .bankCount(request.getBankCount())
+                .laundryCount(request.getLaundryCount())
+                .schoolCount(request.getSchoolCount())
+                .build();
+        propertyEnvironmentRepository.save(environment);
+    }
+
+    private PropertyDetailResponse toDetailResponse(Property property) {
+        Long propertyId = property.getId();
+
+        List<PropertyImageResponse> images = propertyImageRepository
+                .findByPropertyIdOrderBySequenceAsc(propertyId)
+                .stream()
+                .map(PropertyImageResponse::from)
+                .toList();
+
+        PropertyEnvironmentResponse environment = propertyEnvironmentRepository
+                .findByPropertyId(propertyId)
+                .map(PropertyEnvironmentResponse::from)
+                .orElse(null);
+
+        return PropertyDetailResponse.from(property, images, environment);
     }
 
     private void validateImages(List<MultipartFile> files) {
