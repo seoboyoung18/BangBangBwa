@@ -36,6 +36,7 @@ public class PropertyDetailResponse {
     private BigDecimal latitude;
     private BigDecimal longitude;
     private Double area;
+    private Integer rooms;
     private Integer floor;
     private Integer totalFloor;
     private String description;
@@ -69,6 +70,7 @@ public class PropertyDetailResponse {
                 property.getLatitude(),
                 property.getLongitude(),
                 property.getArea(),
+                property.getRooms(),
                 property.getFloor(),
                 property.getTotalFloor(),
                 property.getDescription(),

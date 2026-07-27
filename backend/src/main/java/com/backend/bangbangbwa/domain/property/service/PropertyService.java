@@ -91,6 +91,7 @@ public class PropertyService {
                 .floor(request.getFloor())
                 .totalFloor(request.getTotalFloor())
                 .area(request.getArea())
+                .rooms(request.getRooms())
                 .description(request.getDescription())
                 .build();
 
@@ -163,6 +164,7 @@ public class PropertyService {
                 request.getArea(),
                 request.getFloor(),
                 request.getTotalFloor(),
+                request.getRooms(),
                 request.getDescription()
         );
 
