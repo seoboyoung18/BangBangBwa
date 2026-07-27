@@ -176,6 +176,21 @@ public class PropertyService {
     }
 
     @Transactional
+    public void deleteProperty(Long propertyId, Long userId) {
+        Property property = propertyRepository
+                .findByIdAndDeletedAtIsNull(propertyId)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.PROPERTY_NOT_FOUND)
+                );
+
+        if (!property.getRegistrant().getId().equals(userId)) {
+            throw new CustomException(ErrorCode.PROPERTY_ACCESS_DENIED);
+        }
+
+        property.delete();
+    }
+
+    @Transactional
     public List<PropertyImageResponse> uploadImages(
             Long propertyId,
             Long userId,
