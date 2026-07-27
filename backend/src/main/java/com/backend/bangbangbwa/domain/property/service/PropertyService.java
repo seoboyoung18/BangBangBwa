@@ -12,12 +12,15 @@ import com.backend.bangbangbwa.domain.property.entity.Property;
 import com.backend.bangbangbwa.domain.property.entity.PropertyImage;
 import com.backend.bangbangbwa.domain.property.entity.RoomType;
 import com.backend.bangbangbwa.domain.property.entity.TransactionType;
+import com.backend.bangbangbwa.domain.property.event.PropertyImageDeletedEvent;
+import com.backend.bangbangbwa.domain.property.event.PropertyImageUploadedEvent;
 import com.backend.bangbangbwa.domain.property.repository.PropertyImageRepository;
 import com.backend.bangbangbwa.domain.property.repository.PropertyRepository;
 import com.backend.bangbangbwa.domain.property.storage.StorageService;
 import com.backend.bangbangbwa.domain.user.entity.User;
 import com.backend.bangbangbwa.domain.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -38,6 +41,7 @@ public class PropertyService {
     private final PropertyImageRepository propertyImageRepository;
     private final UserRepository userRepository;
     private final StorageService storageService;
+    private final ApplicationEventPublisher eventPublisher;
 
     private static final int MAX_IMAGES_PER_PROPERTY = 10;
 
@@ -98,7 +102,7 @@ public class PropertyService {
             List<MultipartFile> files
     ) {
         Property property = propertyRepository
-                .findByIdAndDeletedAtIsNull(propertyId)
+                .findByIdForUpdate(propertyId)
                 .orElseThrow(() ->
                         new CustomException(ErrorCode.PROPERTY_NOT_FOUND)
                 );
@@ -127,6 +131,7 @@ public class PropertyService {
                     .sequence(sequence++)
                     .build();
             saved.add(propertyImageRepository.save(image));
+            eventPublisher.publishEvent(new PropertyImageUploadedEvent(imageUrl));
         }
 
         return saved.stream()
@@ -153,7 +158,9 @@ public class PropertyService {
                 );
 
         propertyImageRepository.delete(image);
-        storageService.delete(image.getImageUrl());
+        eventPublisher.publishEvent(
+                new PropertyImageDeletedEvent(image.getImageUrl())
+        );
     }
 
     public Page<PropertySummaryResponse> getProperties(
