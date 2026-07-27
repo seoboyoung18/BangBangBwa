@@ -5,6 +5,7 @@ import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.common.response.ApiResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertyCreateRequest;
 import com.backend.bangbangbwa.domain.property.dto.PropertyDetailResponse;
+import com.backend.bangbangbwa.domain.property.dto.PropertyImageResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertyMapResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertySearchRequest;
 import com.backend.bangbangbwa.domain.property.dto.PropertySummaryResponse;
@@ -26,6 +27,7 @@ import java.util.List;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequiredArgsConstructor
@@ -58,6 +60,50 @@ public class PropertyController {
                         "매물 등록이 완료되었습니다.",
                         response
                 )
+        );
+    }
+
+    @PostMapping("/{propertyId:\\d+}/images")
+    @Operation(summary = "매물 이미지 업로드", description = "중개사가 매물에 이미지를 업로드합니다")
+    public ResponseEntity<ApiResponse<List<PropertyImageResponse>>>
+    uploadImages(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long propertyId,
+            @RequestPart("images") List<MultipartFile> images
+    ) {
+        Long userId = extractUserId(jwt);
+
+        List<PropertyImageResponse> response =
+                propertyService.uploadImages(
+                        propertyId,
+                        userId,
+                        images
+                );
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+                ApiResponse.created(
+                        "매물 이미지가 업로드되었습니다.",
+                        response
+                )
+        );
+    }
+
+    @DeleteMapping("/{propertyId:\\d+}/images/{imageId:\\d+}")
+    @Operation(summary = "매물 이미지 삭제", description = "중개사가 매물 이미지를 삭제합니다")
+    public ResponseEntity<ApiResponse<Void>>
+    deleteImage(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long propertyId,
+            @PathVariable Long imageId
+    ) {
+        propertyService.deleteImage(
+                propertyId,
+                imageId,
+                extractUserId(jwt)
+        );
+
+        return ResponseEntity.ok(
+                ApiResponse.success("매물 이미지가 삭제되었습니다.")
         );
     }
 
