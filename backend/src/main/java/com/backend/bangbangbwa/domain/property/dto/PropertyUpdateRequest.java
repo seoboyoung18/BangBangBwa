@@ -4,6 +4,7 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
@@ -16,6 +17,7 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 public class PropertyUpdateRequest {
 
+    @Pattern(regexp = ".*\\S.*", message = "제목은 공백일 수 없습니다.")
     @Size(max = 100, message = "제목은 100자 이하여야 합니다.")
     private String title;
 
@@ -35,9 +37,11 @@ public class PropertyUpdateRequest {
     @PositiveOrZero(message = "관리비는 0 이상이어야 합니다.")
     private Integer maintenanceFee;
 
+    @Pattern(regexp = ".*\\S.*", message = "시군구는 공백일 수 없습니다.")
     @Size(max = 30, message = "시군구는 30자 이하여야 합니다.")
     private String sigungu;
 
+    @Pattern(regexp = ".*\\S.*", message = "동은 공백일 수 없습니다.")
     @Size(max = 30, message = "동은 30자 이하여야 합니다.")
     private String dong;
 
