@@ -44,14 +44,23 @@ public class PropertyDetailResponse {
     private Boolean saved;
     private LocalDateTime createdAt;
     private List<PropertyImageResponse> images;
+    private PropertyEnvironmentResponse environment;
 
     public static PropertyDetailResponse from(Property property) {
-        return from(property, List.of());
+        return from(property, List.of(), null);
     }
 
     public static PropertyDetailResponse from(
             Property property,
             List<PropertyImageResponse> images
+    ) {
+        return from(property, images, null);
+    }
+
+    public static PropertyDetailResponse from(
+            Property property,
+            List<PropertyImageResponse> images,
+            PropertyEnvironmentResponse environment
     ) {
         return new PropertyDetailResponse(
                 property.getId(),
@@ -78,7 +87,8 @@ public class PropertyDetailResponse {
                 // TODO(favorite): favorite_property 구현 후 로그인 유저 기준으로 채울 것
                 false,
                 property.getCreatedAt(),
-                images
+                images,
+                environment
         );
     }
 }
