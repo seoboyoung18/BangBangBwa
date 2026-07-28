@@ -1,5 +1,7 @@
 package com.backend.bangbangbwa.domain.agent.entity;
 
+import com.backend.bangbangbwa.common.exception.CustomException;
+import com.backend.bangbangbwa.common.exception.ErrorCode;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -110,7 +112,7 @@ public class AgentVerificationRequest {
             LocalDateTime now
     ) {
         if (status != AgentVerificationStatus.REJECTED) {
-            throw new IllegalStateException("반려된 인증 요청만 재신청할 수 있습니다.");
+            throw new CustomException(ErrorCode.INVALID_AGENT_VERIFICATION_STATUS);
         }
 
         applySubmission(licenseNumber, broker, document, now);
@@ -158,7 +160,7 @@ public class AgentVerificationRequest {
 
     private void validatePending() {
         if (status != AgentVerificationStatus.PENDING) {
-            throw new IllegalStateException("대기 중인 인증 요청만 심사할 수 있습니다.");
+            throw new CustomException(ErrorCode.AGENT_VERIFICATION_ALREADY_REVIEWED);
         }
     }
 
