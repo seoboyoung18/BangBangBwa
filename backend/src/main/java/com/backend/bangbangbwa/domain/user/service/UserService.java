@@ -3,10 +3,10 @@ package com.backend.bangbangbwa.domain.user.service;
 import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.domain.oauth.dto.OAuthUserInfo;
+import com.backend.bangbangbwa.domain.oauth.entity.OAuthAccount;
 import com.backend.bangbangbwa.domain.oauth.service.OAuthAccountService;
 import com.backend.bangbangbwa.domain.oauth.service.S3ImageService;
 import com.backend.bangbangbwa.domain.user.dto.UserResponse;
-import com.backend.bangbangbwa.domain.oauth.entity.OAuthAccount;
 import com.backend.bangbangbwa.domain.user.dto.UserUpdateRequest;
 import com.backend.bangbangbwa.domain.user.entity.User;
 import com.backend.bangbangbwa.domain.user.repository.UserRepository;
@@ -38,16 +38,8 @@ public class UserService {
         return userRepository.save(user);
     }
 
-    /**
-     * 내 정보 조회
-     */
     public UserResponse getMyInfo(Long userId) {
-        User user = getActiveUser(userId);
-
-        List<OAuthAccount> oauthAccounts =
-                oauthAccountService.findAllByUserId(userId);
-
-        return UserResponse.of(user, oauthAccounts);
+        return buildUserResponse(userId);
     }
 
     /**
@@ -83,10 +75,7 @@ public class UserService {
                 request.getPhone()
         );
 
-        List<OAuthAccount> oauthAccounts =
-                oauthAccountService.findAllByUserId(userId);
-
-        return UserResponse.of(user, oauthAccounts);
+        return buildUserResponse(userId);
     }
 
     /**
@@ -110,6 +99,8 @@ public class UserService {
                         userId,
                         file
                 );
+
+        oauthAccount.updateProfileImage(uploadedImageUrl);
 
         deletePreviousServiceImage(
                 previousImageUrl,
@@ -164,5 +155,14 @@ public class UserService {
                 .orElseThrow(() ->
                         new CustomException(ErrorCode.USER_NOT_FOUND)
                 );
+    }
+
+    private UserResponse buildUserResponse(Long userId) {
+        User user = getActiveUser(userId);
+
+        List<OAuthAccount> oauthAccounts =
+                oauthAccountService.findAllByUserId(userId);
+
+        return UserResponse.of(user, oauthAccounts);
     }
 }

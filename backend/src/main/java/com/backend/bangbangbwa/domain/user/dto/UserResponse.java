@@ -19,6 +19,7 @@ public class UserResponse {
     private LocalDate birth;
     private String phone;
     private UserRole role;
+    private String profileImage;
     private List<OAuthInfo> oauthAccounts;
 
     public static UserResponse of(
@@ -30,6 +31,13 @@ public class UserResponse {
                         .map(OAuthInfo::from)
                         .toList();
 
+        String profileImage =
+                oauthAccounts.stream()
+                        .map(OAuthAccount::getProfileImage)
+                        .filter(image -> image != null && !image.isBlank())
+                        .findFirst()
+                        .orElse(null);
+
         return new UserResponse(
                 user.getId(),
                 user.getNickname(),
@@ -37,6 +45,7 @@ public class UserResponse {
                 user.getBirth(),
                 user.getPhone(),
                 user.getRole(),
+                profileImage,
                 oauthInfos
         );
     }
@@ -47,15 +56,13 @@ public class UserResponse {
 
         private String provider;
         private String email;
-        private String profileImage;
 
         public static OAuthInfo from(
                 OAuthAccount oauthAccount
         ) {
             return new OAuthInfo(
                     oauthAccount.getProvider().getValue(),
-                    oauthAccount.getEmail(),
-                    oauthAccount.getProfileImage()
+                    oauthAccount.getEmail()
             );
         }
     }
