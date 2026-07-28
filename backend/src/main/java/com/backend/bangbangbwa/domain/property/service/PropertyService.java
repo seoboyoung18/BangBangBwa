@@ -2,25 +2,37 @@ package com.backend.bangbangbwa.domain.property.service;
 
 import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
+import com.backend.bangbangbwa.domain.property.dto.FilterOptionResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertyCreateRequest;
 import com.backend.bangbangbwa.domain.property.dto.PropertyDetailResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertyMapResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertySearchRequest;
+import com.backend.bangbangbwa.domain.property.dto.PropertyUpdateRequest;
+import com.backend.bangbangbwa.domain.property.dto.PropertyImageResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertySummaryResponse;
 import com.backend.bangbangbwa.domain.property.entity.Property;
+import com.backend.bangbangbwa.domain.property.entity.PropertyImage;
 import com.backend.bangbangbwa.domain.property.entity.RoomType;
 import com.backend.bangbangbwa.domain.property.entity.TransactionType;
+import com.backend.bangbangbwa.domain.property.event.PropertyImageDeletedEvent;
+import com.backend.bangbangbwa.domain.property.event.PropertyImageUploadedEvent;
+import com.backend.bangbangbwa.domain.property.repository.PropertyImageRepository;
 import com.backend.bangbangbwa.domain.property.repository.PropertyRepository;
+import com.backend.bangbangbwa.domain.property.storage.StorageService;
 import com.backend.bangbangbwa.domain.user.entity.User;
 import com.backend.bangbangbwa.domain.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 @Service
@@ -29,7 +41,13 @@ import java.util.List;
 public class PropertyService {
 
     private final PropertyRepository propertyRepository;
+    private final PropertyImageRepository propertyImageRepository;
     private final UserRepository userRepository;
+    private final StorageService storageService;
+    private final ApplicationEventPublisher eventPublisher;
+
+    private static final int MAX_IMAGES_PER_PROPERTY = 10;
+    private static final long MAX_IMAGE_FILE_SIZE = 10L * 1024 * 1024;
 
     @Transactional
     public PropertyDetailResponse createProperty(
@@ -81,6 +99,182 @@ public class PropertyService {
         );
     }
 
+    @Transactional
+    public PropertyDetailResponse updateProperty(
+            Long propertyId,
+            Long userId,
+            PropertyUpdateRequest request
+    ) {
+        Property property = propertyRepository
+                .findByIdAndDeletedAtIsNull(propertyId)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.PROPERTY_NOT_FOUND)
+                );
+
+        if (!property.getRegistrant().getId().equals(userId)) {
+            throw new CustomException(ErrorCode.PROPERTY_ACCESS_DENIED);
+        }
+
+        TransactionType transactionType = request.getTransactionType() != null
+                ? TransactionType.from(request.getTransactionType())
+                : property.getTransactionType();
+
+        RoomType roomType = request.getRoomType() != null
+                ? RoomType.from(request.getRoomType())
+                : property.getRoomType();
+
+        Integer floor = request.getFloor() != null
+                ? request.getFloor()
+                : property.getFloor();
+        Integer totalFloor = request.getTotalFloor() != null
+                ? request.getTotalFloor()
+                : property.getTotalFloor();
+        validateFloor(floor, totalFloor);
+
+        Integer monthlyRent = request.getMonthlyRent() != null
+                ? request.getMonthlyRent()
+                : property.getMonthlyRent();
+        if (transactionType == TransactionType.MONTHLY_RENT) {
+            if (monthlyRent == null || monthlyRent <= 0) {
+                throw new CustomException(ErrorCode.MONTHLY_RENT_REQUIRED);
+            }
+        } else {
+            if (request.getMonthlyRent() != null && request.getMonthlyRent() != 0) {
+                throw new CustomException(ErrorCode.INVALID_REQUEST);
+            }
+            monthlyRent = 0;
+        }
+
+        boolean transactionTypeChanged =
+                request.getTransactionType() != null
+                        && transactionType != property.getTransactionType();
+        if (transactionTypeChanged && request.getDeposit() == null) {
+            throw new CustomException(ErrorCode.DEPOSIT_REQUIRED);
+        }
+
+        if ((request.getLatitude() == null)
+                != (request.getLongitude() == null)) {
+            throw new CustomException(ErrorCode.INVALID_REQUEST);
+        }
+
+        property.update(
+                request.getTitle(),
+                transactionType,
+                roomType,
+                request.getDeposit(),
+                monthlyRent,
+                request.getMaintenanceFee(),
+                request.getSigungu(),
+                request.getDong(),
+                request.getLotNumber(),
+                request.getRoadAddress(),
+                request.getComplexName(),
+                request.getBuiltYear(),
+                request.getLatitude(),
+                request.getLongitude(),
+                request.getArea(),
+                floor,
+                totalFloor,
+                request.getDescription()
+        );
+
+        List<PropertyImageResponse> images = propertyImageRepository
+                .findByPropertyIdOrderBySequenceAsc(propertyId)
+                .stream()
+                .map(PropertyImageResponse::from)
+                .toList();
+
+        return PropertyDetailResponse.from(property, images);
+    }
+
+    @Transactional
+    public void deleteProperty(Long propertyId, Long userId) {
+        Property property = propertyRepository
+                .findByIdAndDeletedAtIsNull(propertyId)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.PROPERTY_NOT_FOUND)
+                );
+
+        if (!property.getRegistrant().getId().equals(userId)) {
+            throw new CustomException(ErrorCode.PROPERTY_ACCESS_DENIED);
+        }
+
+        property.delete();
+    }
+
+    @Transactional
+    public List<PropertyImageResponse> uploadImages(
+            Long propertyId,
+            Long userId,
+            List<MultipartFile> files
+    ) {
+        Property property = propertyRepository
+                .findByIdForUpdate(propertyId)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.PROPERTY_NOT_FOUND)
+                );
+
+        if (!property.getRegistrant().getId().equals(userId)) {
+            throw new CustomException(ErrorCode.PROPERTY_ACCESS_DENIED);
+        }
+
+        validateImages(files);
+
+        int existingCount = propertyImageRepository.countByPropertyId(propertyId);
+        if (existingCount + files.size() > MAX_IMAGES_PER_PROPERTY) {
+            throw new CustomException(ErrorCode.IMAGE_COUNT_EXCEEDED);
+        }
+
+        List<PropertyImage> saved = new ArrayList<>();
+        int sequence = existingCount;
+        for (MultipartFile file : files) {
+            String imageUrl = storageService.upload(
+                    file,
+                    "properties/" + propertyId
+            );
+            PropertyImage image = PropertyImage.builder()
+                    .property(property)
+                    .imageUrl(imageUrl)
+                    .sequence(sequence++)
+                    .build();
+            saved.add(propertyImageRepository.save(image));
+            eventPublisher.publishEvent(new PropertyImageUploadedEvent(imageUrl));
+        }
+
+        return saved.stream()
+                .map(PropertyImageResponse::from)
+                .toList();
+    }
+
+    @Transactional
+    public void deleteImage(Long propertyId, Long imageId, Long userId) {
+        Property property = propertyRepository
+                .findByIdForUpdate(propertyId)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.PROPERTY_NOT_FOUND)
+                );
+
+        if (!property.getRegistrant().getId().equals(userId)) {
+            throw new CustomException(ErrorCode.PROPERTY_ACCESS_DENIED);
+        }
+
+        PropertyImage image = propertyImageRepository
+                .findByIdAndPropertyId(imageId, propertyId)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.IMAGE_NOT_FOUND)
+                );
+
+        int deletedSequence = image.getSequence();
+        String imageUrl = image.getImageUrl();
+
+        propertyImageRepository.delete(image);
+        propertyImageRepository.shiftSequenceAfterDeletion(
+                propertyId,
+                deletedSequence
+        );
+        eventPublisher.publishEvent(new PropertyImageDeletedEvent(imageUrl));
+    }
+
     public Page<PropertySummaryResponse> getProperties(
             PropertySearchRequest request,
             Pageable pageable
@@ -124,7 +318,13 @@ public class PropertyService {
                         )
                 );
 
-        return PropertyDetailResponse.from(property);
+        List<PropertyImageResponse> images = propertyImageRepository
+                .findByPropertyIdOrderBySequenceAsc(propertyId)
+                .stream()
+                .map(PropertyImageResponse::from)
+                .toList();
+
+        return PropertyDetailResponse.from(property, images);
     }
 
     public Page<PropertySummaryResponse> getMyProperties(
@@ -147,6 +347,35 @@ public class PropertyService {
                 .stream()
                 .map(PropertyMapResponse::from)
                 .toList();
+    }
+
+    public FilterOptionResponse getFilterOptions() {
+        List<String> transactionTypes = Arrays.stream(TransactionType.values())
+                .map(TransactionType::getValue)
+                .toList();
+
+        List<String> roomTypes = Arrays.stream(RoomType.values())
+                .map(RoomType::getValue)
+                .toList();
+
+        List<String> sigungus = propertyRepository.findDistinctSigungu();
+
+        return FilterOptionResponse.of(transactionTypes, roomTypes, sigungus);
+    }
+
+    private void validateImages(List<MultipartFile> files) {
+        if (files == null || files.isEmpty()) {
+            throw new CustomException(ErrorCode.INVALID_IMAGE_TYPE);
+        }
+        for (MultipartFile file : files) {
+            String type = file.getContentType();
+            if (file.isEmpty() || type == null || !type.startsWith("image/")) {
+                throw new CustomException(ErrorCode.INVALID_IMAGE_TYPE);
+            }
+            if (file.getSize() > MAX_IMAGE_FILE_SIZE) {
+                throw new CustomException(ErrorCode.IMAGE_SIZE_EXCEEDED);
+            }
+        }
     }
 
     private User getActiveUser(Long userId) {

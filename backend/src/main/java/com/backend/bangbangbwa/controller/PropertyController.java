@@ -3,11 +3,14 @@ package com.backend.bangbangbwa.controller;
 import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.common.response.ApiResponse;
+import com.backend.bangbangbwa.domain.property.dto.FilterOptionResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertyCreateRequest;
 import com.backend.bangbangbwa.domain.property.dto.PropertyDetailResponse;
+import com.backend.bangbangbwa.domain.property.dto.PropertyImageResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertyMapResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertySearchRequest;
 import com.backend.bangbangbwa.domain.property.dto.PropertySummaryResponse;
+import com.backend.bangbangbwa.domain.property.dto.PropertyUpdateRequest;
 import com.backend.bangbangbwa.domain.property.service.PropertyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,6 +29,7 @@ import java.util.List;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequiredArgsConstructor
@@ -58,6 +62,92 @@ public class PropertyController {
                         "매물 등록이 완료되었습니다.",
                         response
                 )
+        );
+    }
+
+    @PatchMapping("/{propertyId:\\d+}")
+    @Operation(summary = "매물 수정", description = "중개사가 자신이 등록한 매물 정보를 수정합니다")
+    public ResponseEntity<ApiResponse<PropertyDetailResponse>>
+    updateProperty(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long propertyId,
+            @Valid @RequestBody PropertyUpdateRequest request
+    ) {
+        Long userId = extractUserId(jwt);
+
+        PropertyDetailResponse response =
+                propertyService.updateProperty(
+                        propertyId,
+                        userId,
+                        request
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "매물 수정이 완료되었습니다.",
+                        response
+                )
+        );
+    }
+
+    @DeleteMapping("/{propertyId:\\d+}")
+    @Operation(summary = "매물 삭제", description = "중개사가 자신이 등록한 매물을 삭제합니다")
+    public ResponseEntity<ApiResponse<Void>>
+    deleteProperty(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long propertyId
+    ) {
+        propertyService.deleteProperty(
+                propertyId,
+                extractUserId(jwt)
+        );
+
+        return ResponseEntity.ok(
+                ApiResponse.success("매물 삭제가 완료되었습니다.")
+        );
+    }
+
+    @PostMapping("/{propertyId:\\d+}/images")
+    @Operation(summary = "매물 이미지 업로드", description = "중개사가 매물에 이미지를 업로드합니다")
+    public ResponseEntity<ApiResponse<List<PropertyImageResponse>>>
+    uploadImages(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long propertyId,
+            @RequestPart("images") List<MultipartFile> images
+    ) {
+        Long userId = extractUserId(jwt);
+
+        List<PropertyImageResponse> response =
+                propertyService.uploadImages(
+                        propertyId,
+                        userId,
+                        images
+                );
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+                ApiResponse.created(
+                        "매물 이미지가 업로드되었습니다.",
+                        response
+                )
+        );
+    }
+
+    @DeleteMapping("/{propertyId:\\d+}/images/{imageId:\\d+}")
+    @Operation(summary = "매물 이미지 삭제", description = "중개사가 매물 이미지를 삭제합니다")
+    public ResponseEntity<ApiResponse<Void>>
+    deleteImage(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long propertyId,
+            @PathVariable Long imageId
+    ) {
+        propertyService.deleteImage(
+                propertyId,
+                imageId,
+                extractUserId(jwt)
+        );
+
+        return ResponseEntity.ok(
+                ApiResponse.success("매물 이미지가 삭제되었습니다.")
         );
     }
 
@@ -180,6 +270,20 @@ public class PropertyController {
         return ResponseEntity.ok(
                 ApiResponse.success(
                         "매물 상세 조회가 완료되었습니다.",
+                        response
+                )
+        );
+    }
+
+    @GetMapping("/filters")
+    @Operation(summary = "매물 필터 옵션 조회", description = "매물 검색 필터에 사용할 옵션 목록을 조회합니다")
+    public ResponseEntity<ApiResponse<FilterOptionResponse>>
+    getFilterOptions() {
+        FilterOptionResponse response = propertyService.getFilterOptions();
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "매물 필터 옵션 조회가 완료되었습니다.",
                         response
                 )
         );
