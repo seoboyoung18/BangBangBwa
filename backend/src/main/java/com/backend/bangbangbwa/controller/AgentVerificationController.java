@@ -22,8 +22,11 @@ public class AgentVerificationController {
 
     @GetMapping("/license-check")
     public ApiResponse<LicenseCheckResponse> checkLicense(
+            @AuthenticationPrincipal Jwt jwt,
             @RequestParam String licenseNumber
     ) {
+        extractUserId(jwt);
+
         return ApiResponse.success(
                 "중개업자 등록정보 조회에 성공했습니다.",
                 agentVerificationService.checkLicense(licenseNumber)
