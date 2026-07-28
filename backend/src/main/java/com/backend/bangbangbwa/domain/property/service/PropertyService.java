@@ -38,6 +38,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -52,7 +53,9 @@ public class PropertyService {
     private final ApplicationEventPublisher eventPublisher;
 
     private static final int MAX_IMAGES_PER_PROPERTY = 10;
-    private static final long MAX_IMAGE_FILE_SIZE = 10L * 1024 * 1024;
+    private static final long MAX_IMAGE_FILE_SIZE = 5L * 1024 * 1024;
+    private static final Set<String> ALLOWED_IMAGE_CONTENT_TYPES =
+            Set.of("image/jpeg", "image/png", "image/webp");
 
     @Transactional
     public PropertyDetailResponse createProperty(
@@ -235,7 +238,7 @@ public class PropertyService {
         for (MultipartFile file : files) {
             String imageUrl = storageService.upload(
                     file,
-                    "properties/" + propertyId
+                    "property-images/" + propertyId
             );
             PropertyImage image = PropertyImage.builder()
                     .property(property)
@@ -404,15 +407,17 @@ public class PropertyService {
 
     private void validateImages(List<MultipartFile> files) {
         if (files == null || files.isEmpty()) {
-            throw new CustomException(ErrorCode.INVALID_IMAGE_TYPE);
+            throw new CustomException(ErrorCode.EMPTY_FILE);
         }
         for (MultipartFile file : files) {
-            String type = file.getContentType();
-            if (file.isEmpty() || type == null || !type.startsWith("image/")) {
-                throw new CustomException(ErrorCode.INVALID_IMAGE_TYPE);
+            if (file == null || file.isEmpty()) {
+                throw new CustomException(ErrorCode.EMPTY_FILE);
             }
             if (file.getSize() > MAX_IMAGE_FILE_SIZE) {
                 throw new CustomException(ErrorCode.IMAGE_SIZE_EXCEEDED);
+            }
+            if (!ALLOWED_IMAGE_CONTENT_TYPES.contains(file.getContentType())) {
+                throw new CustomException(ErrorCode.INVALID_IMAGE_TYPE);
             }
         }
     }
