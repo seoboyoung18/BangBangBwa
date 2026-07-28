@@ -13,6 +13,8 @@ import com.backend.bangbangbwa.domain.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
@@ -55,7 +57,6 @@ public class UserService {
         // 닉네임 변경 요청이 있는 경우
         if (request.getNickname() != null
                 && !request.getNickname().equals(user.getNickname())) {
-
             boolean exists =
                     userRepository.existsByNicknameAndDeletedAtIsNullAndIdNot(
                             request.getNickname(),
@@ -102,7 +103,7 @@ public class UserService {
 
         oauthAccount.updateProfileImage(uploadedImageUrl);
 
-        deletePreviousServiceImage(
+        registerProfileImageCleanup(
                 previousImageUrl,
                 uploadedImageUrl
         );
@@ -110,20 +111,40 @@ public class UserService {
         return uploadedImageUrl;
     }
 
-    private void deletePreviousServiceImage(
+    private void registerProfileImageCleanup(
             String previousImageUrl,
             String uploadedImageUrl
     ) {
-        if (previousImageUrl == null
-                || previousImageUrl.equals(uploadedImageUrl)) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            if (previousImageUrl != null
+                    && !previousImageUrl.equals(uploadedImageUrl)) {
+                s3ImageService.delete(previousImageUrl);
+            }
             return;
         }
 
-        /*
-         * 카카오나 구글에서 받은 외부 URL은 삭제하지 않고,
-         * 우리 S3 버킷에 올라간 기존 이미지만 삭제합니다.
-         */
-        s3ImageService.delete(previousImageUrl);
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        if (previousImageUrl == null
+                                || previousImageUrl.equals(uploadedImageUrl)) {
+                            return;
+                        }
+
+                        s3ImageService.delete(previousImageUrl);
+                    }
+
+                    @Override
+                    public void afterCompletion(int status) {
+                        if (status == STATUS_COMMITTED) {
+                            return;
+                        }
+
+                        s3ImageService.delete(uploadedImageUrl);
+                    }
+                }
+        );
     }
 
     /**
