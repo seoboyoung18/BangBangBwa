@@ -126,6 +126,10 @@ public class Meeting {
                 || agent.getId().equals(userId);
     }
 
+    public boolean isTenant(Long userId) {
+        return tenant != null && tenant.getId().equals(userId);
+    }
+
     public boolean isAgent(Long userId) {
         return agent.getId().equals(userId);
     }
