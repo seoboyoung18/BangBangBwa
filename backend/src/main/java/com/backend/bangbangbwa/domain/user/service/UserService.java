@@ -153,9 +153,13 @@ public class UserService {
     @Transactional
     public void deleteMyAccount(Long userId) {
         User user = getActiveUser(userId);
+        List<OAuthAccount> oauthAccounts =
+                oauthAccountService.findAllByUserId(userId);
 
         oauthAccountService.deleteAllByUserId(userId);
         user.delete();
+
+        registerAccountDeletionCleanup(oauthAccounts);
     }
 
     /**
@@ -185,5 +189,33 @@ public class UserService {
                 oauthAccountService.findAllByUserId(userId);
 
         return UserResponse.of(user, oauthAccounts);
+    }
+
+    private void registerAccountDeletionCleanup(
+            List<OAuthAccount> oauthAccounts
+    ) {
+        List<String> imageUrls =
+                oauthAccounts.stream()
+                        .map(OAuthAccount::getProfileImage)
+                        .filter(image -> image != null && !image.isBlank())
+                        .toList();
+
+        if (imageUrls.isEmpty()) {
+            return;
+        }
+
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            imageUrls.forEach(s3ImageService::delete);
+            return;
+        }
+
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        imageUrls.forEach(s3ImageService::delete);
+                    }
+                }
+        );
     }
 }
