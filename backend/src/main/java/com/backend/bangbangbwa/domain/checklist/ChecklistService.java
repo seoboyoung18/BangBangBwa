@@ -2,6 +2,8 @@ package com.backend.bangbangbwa.domain.checklist;
 
 import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
+import com.backend.bangbangbwa.domain.checklist.dto.ChecklistItemCreateRequest;
+import com.backend.bangbangbwa.domain.checklist.dto.ChecklistItemResponse;
 import com.backend.bangbangbwa.domain.checklist.dto.ChecklistResponse;
 import com.backend.bangbangbwa.domain.checklist.entity.Checklist;
 import com.backend.bangbangbwa.domain.checklist.entity.ChecklistItem;
@@ -43,6 +45,41 @@ public class ChecklistService {
     }
 
     //체크리스트 항목 추가
+    @Transactional
+    public ChecklistItemResponse addChecklistItem(
+            Long userId,
+            Long meetingId,
+            ChecklistItemCreateRequest request
+    ){
+
+
+        Checklist checklist = checklistRepository.findByMeeting_Id(meetingId)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.CHECKLIST_NOT_FOUND)
+                );
+
+        validateParticipant(userId, checklist);
+
+        long itemCount =
+                checklistItemRepository.countByChecklist_Id(checklist.getId());
+
+        if (itemCount >= 20) {
+            throw new CustomException(
+                    ErrorCode.CHECKLIST_ITEM_LIMIT_EXCEEDED
+            );
+        }
+
+        ChecklistItem item = ChecklistItem.builder()
+                .checklist(checklist)
+                .content(request.getContent().trim())
+                .memo(request.getMemo())
+                .build();
+
+        ChecklistItem savedItem =
+                checklistItemRepository.save(item);
+
+        return ChecklistItemResponse.from(savedItem);
+    }
 
     //체크리스트 항목 수정
 

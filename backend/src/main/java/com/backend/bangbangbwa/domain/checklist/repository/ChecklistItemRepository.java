@@ -12,5 +12,7 @@ public interface ChecklistItemRepository
             Long checklistId
     );
 
+    long countByChecklist_Id(Long checklistId);
+
     void deleteAllByChecklist_Id(Long checklistId);
 }
