@@ -182,7 +182,7 @@ public class ChecklistService {
             Long userId,
             Checklist checklist
     ) {
-        if (!checklist.getMeeting().isParticipant(userId)) {
+        if (!checklist.getMeeting().isTenant(userId)) {
             throw new CustomException(
                     ErrorCode.CHECKLIST_ACCESS_DENIED
             );
