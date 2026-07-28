@@ -15,6 +15,11 @@ public interface OAuthAccountRepository
             String providerId
     );
 
+    Optional<OAuthAccount> findByProviderAndEmail(
+            OAuthProvider provider,
+            String email
+    );
+
     Optional<OAuthAccount> findFirstByUserId(
             Long userId
     );

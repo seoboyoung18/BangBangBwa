@@ -37,9 +37,9 @@ public class OAuthLoginService {
                 );
 
         Optional<OAuthAccount> optionalOAuthAccount =
-                oauthAccountService.findByProviderAndProviderId(
+                findExistingOAuthAccount(
                         provider,
-                        userInfo.getProviderId()
+                        userInfo
                 );
 
         // 최초 가입
@@ -69,5 +69,30 @@ public class OAuthLoginService {
         }
 
         return LoginResult.of(user, false);
+    }
+
+    private Optional<OAuthAccount> findExistingOAuthAccount(
+            OAuthProvider provider,
+            OAuthUserInfo userInfo
+    ) {
+        Optional<OAuthAccount> byProviderId =
+                oauthAccountService.findByProviderAndProviderId(
+                        provider,
+                        userInfo.getProviderId()
+                );
+
+        if (byProviderId.isPresent()) {
+            return byProviderId;
+        }
+
+        if (userInfo.getEmail() == null
+                || userInfo.getEmail().isBlank()) {
+            return Optional.empty();
+        }
+
+        return oauthAccountService.findByProviderAndEmail(
+                provider,
+                userInfo.getEmail()
+        );
     }
 }

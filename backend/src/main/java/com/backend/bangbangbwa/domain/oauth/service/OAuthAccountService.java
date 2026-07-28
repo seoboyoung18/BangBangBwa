@@ -32,6 +32,17 @@ public class OAuthAccountService {
                 );
     }
 
+    public Optional<OAuthAccount> findByProviderAndEmail(
+            OAuthProvider provider,
+            String email
+    ) {
+        return oauthAccountRepository
+                .findByProviderAndEmail(
+                        provider,
+                        email
+                );
+    }
+
     public List<OAuthAccount> findAllByUserId(Long userId) {
         return oauthAccountRepository.findAllByUserId(userId);
     }
