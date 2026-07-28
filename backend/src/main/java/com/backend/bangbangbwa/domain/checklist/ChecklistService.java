@@ -4,6 +4,7 @@ import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.domain.checklist.dto.ChecklistItemCreateRequest;
 import com.backend.bangbangbwa.domain.checklist.dto.ChecklistItemResponse;
+import com.backend.bangbangbwa.domain.checklist.dto.ChecklistItemUpdateRequest;
 import com.backend.bangbangbwa.domain.checklist.dto.ChecklistResponse;
 import com.backend.bangbangbwa.domain.checklist.entity.Checklist;
 import com.backend.bangbangbwa.domain.checklist.entity.ChecklistItem;
@@ -82,6 +83,39 @@ public class ChecklistService {
     }
 
     //체크리스트 항목 수정
+    @Transactional
+    public ChecklistItemResponse updateChecklistItem(
+            Long userId,
+            Long meetingId,
+            Long itemId,
+            ChecklistItemUpdateRequest request
+    ) {
+        Checklist checklist = checklistRepository.findByMeeting_Id(meetingId)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.CHECKLIST_NOT_FOUND)
+                );
+
+        validateParticipant(userId, checklist);
+
+        ChecklistItem item =
+                checklistItemRepository
+                        .findByIdAndChecklist_Id(
+                                itemId,
+                                checklist.getId()
+                        )
+                        .orElseThrow(() ->
+                                new CustomException(
+                                        ErrorCode.CHECKLIST_ITEM_NOT_FOUND
+                                )
+                        );
+
+        item.update(
+                request.getContent().trim(),
+                request.getMemo()
+        );
+
+        return ChecklistItemResponse.from(item);
+    }
 
     //체크리스트 항목 삭제
 

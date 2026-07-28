@@ -44,4 +44,12 @@ public class ChecklistItem {
         this.status = ChecklistItemStatus.PENDING;
     }
 
+    public void update(
+            String content,
+            String memo
+    ) {
+        this.content = content;
+        this.memo = memo;
+    }
+
 }

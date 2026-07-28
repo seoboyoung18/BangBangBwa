@@ -6,6 +6,7 @@ import com.backend.bangbangbwa.common.response.ApiResponse;
 import com.backend.bangbangbwa.domain.checklist.ChecklistService;
 import com.backend.bangbangbwa.domain.checklist.dto.ChecklistItemCreateRequest;
 import com.backend.bangbangbwa.domain.checklist.dto.ChecklistItemResponse;
+import com.backend.bangbangbwa.domain.checklist.dto.ChecklistItemUpdateRequest;
 import com.backend.bangbangbwa.domain.checklist.dto.ChecklistResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
@@ -72,6 +73,35 @@ public class ChecklistController {
                                 response
                         )
                 );
+    }
+
+    //현재는 content와 memo 모두 바뀌는 형태. 일부 수정관련해서 고민이 필요함.
+    @PutMapping("/{meetingId}/items/{itemId}")
+    @Operation(
+            summary = "체크리스트 항목 수정",
+            description = "회의 참여자가 체크리스트 항목의 내용과 메모를 수정합니다.",
+            tags = "Checklist - Common"
+    )
+    public ResponseEntity<ApiResponse<ChecklistItemResponse>> updateChecklistItem(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long meetingId,
+            @PathVariable Long itemId,
+            @Valid @RequestBody ChecklistItemUpdateRequest request
+    ) {
+        ChecklistItemResponse response =
+                checklistService.updateChecklistItem(
+                        extractUserId(jwt),
+                        meetingId,
+                        itemId,
+                        request
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "체크리스트 항목이 수정되었습니다.",
+                        response
+                )
+        );
     }
 
     private Long extractUserId(Jwt jwt) {
