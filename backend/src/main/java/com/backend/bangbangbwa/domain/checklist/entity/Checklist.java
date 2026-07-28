@@ -21,7 +21,7 @@ public class Checklist {
     private Long id;
 
     @OneToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "meeting_id", nullable = false)
+    @JoinColumn(name = "meeting_id", nullable = false, unique = true)
     private Meeting meeting;
 
     @Column(nullable = false, length = 100)
