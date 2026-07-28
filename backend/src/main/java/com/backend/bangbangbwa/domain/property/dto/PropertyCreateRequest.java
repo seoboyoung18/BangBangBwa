@@ -1,5 +1,6 @@
 package com.backend.bangbangbwa.domain.property.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
@@ -78,6 +79,12 @@ public class PropertyCreateRequest {
     @Positive(message = "총 층수는 0보다 커야 합니다.")
     private Integer totalFloor;
 
+    @Positive(message = "방 개수는 0보다 커야 합니다.")
+    private Integer rooms;
+
     @Size(max = 1000, message = "상세 설명은 1000자 이하여야 합니다.")
     private String description;
+
+    @Valid
+    private PropertyEnvironmentRequest environment;
 }

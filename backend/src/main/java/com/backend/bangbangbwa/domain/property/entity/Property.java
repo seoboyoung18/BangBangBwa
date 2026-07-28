@@ -91,6 +91,9 @@ public class Property {
 
     private Double area;
 
+    @Column(name = "rooms")
+    private Integer rooms;
+
     @Column(columnDefinition = "TEXT")
     private String description;
 
@@ -127,6 +130,7 @@ public class Property {
             Integer floor,
             Integer totalFloor,
             Double area,
+            Integer rooms,
             String description
     ) {
         this.registrant = registrant;
@@ -147,6 +151,7 @@ public class Property {
         this.floor = floor;
         this.totalFloor = totalFloor;
         this.area = area;
+        this.rooms = rooms;
         this.description = description;
         this.status = PropertyStatus.AVAILABLE;
     }
@@ -181,6 +186,7 @@ public class Property {
             Double area,
             Integer floor,
             Integer totalFloor,
+            Integer rooms,
             String description
     ) {
         if (StringUtils.hasText(title)) {
@@ -233,6 +239,9 @@ public class Property {
         }
         if (totalFloor != null) {
             this.totalFloor = totalFloor;
+        }
+        if (rooms != null) {
+            this.rooms = rooms;
         }
         if (description != null) {
             this.description = description;
