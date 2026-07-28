@@ -2,6 +2,7 @@ package com.backend.bangbangbwa.domain.property.service;
 
 import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
+import com.backend.bangbangbwa.domain.favorite.repository.FavoritePropertyRepository;
 import com.backend.bangbangbwa.domain.property.dto.FilterOptionResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertyCreateRequest;
 import com.backend.bangbangbwa.domain.property.dto.PropertyDetailResponse;
@@ -39,6 +40,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -48,6 +50,7 @@ public class PropertyService {
     private final PropertyRepository propertyRepository;
     private final PropertyImageRepository propertyImageRepository;
     private final PropertyEnvironmentRepository propertyEnvironmentRepository;
+    private final FavoritePropertyRepository favoritePropertyRepository;
     private final UserRepository userRepository;
     private final StorageService storageService;
     private final ApplicationEventPublisher eventPublisher;
@@ -109,7 +112,7 @@ public class PropertyService {
             saveEnvironment(saved, request.getEnvironment());
         }
 
-        return toDetailResponse(saved);
+        return toDetailResponse(saved, userId);
     }
 
     @Transactional
@@ -192,7 +195,7 @@ public class PropertyService {
                 request.getDescription()
         );
 
-        return toDetailResponse(property);
+        return toDetailResponse(property, userId);
     }
 
     @Transactional
@@ -285,7 +288,8 @@ public class PropertyService {
 
     public Page<PropertySummaryResponse> getProperties(
             PropertySearchRequest request,
-            Pageable pageable
+            Pageable pageable,
+            Long userId
     ) {
         validateDepositRange(request.getMinDeposit(), request.getMaxDeposit());
 
@@ -306,7 +310,7 @@ public class PropertyService {
                 ? RoomType.from(request.getRoomType())
                 : null;
 
-        return propertyRepository.search(
+        Page<Property> properties = propertyRepository.search(
                 query,
                 sigungu,
                 transactionType,
@@ -314,10 +318,18 @@ public class PropertyService {
                 request.getMinDeposit(),
                 request.getMaxDeposit(),
                 pageable
-        ).map(PropertySummaryResponse::from);
+        );
+
+        Set<Long> favoritedIds =
+                favoritedPropertyIds(userId, properties.getContent());
+        return properties.map(property ->
+                PropertySummaryResponse.from(
+                        property,
+                        favoritedIds.contains(property.getId())
+                ));
     }
 
-    public PropertyDetailResponse getProperty(Long propertyId) {
+    public PropertyDetailResponse getProperty(Long propertyId, Long userId) {
         Property property = propertyRepository
                 .findByIdAndDeletedAtIsNull(propertyId)
                 .orElseThrow(() ->
@@ -326,16 +338,23 @@ public class PropertyService {
                         )
                 );
 
-        return toDetailResponse(property);
+        return toDetailResponse(property, userId);
     }
 
     public Page<PropertySummaryResponse> getMyProperties(
             Long userId,
             Pageable pageable
     ) {
-        return propertyRepository
-                .findByRegistrantIdAndDeletedAtIsNull(userId, pageable)
-                .map(PropertySummaryResponse::from);
+        Page<Property> properties = propertyRepository
+                .findByRegistrantIdAndDeletedAtIsNull(userId, pageable);
+
+        Set<Long> favoritedIds =
+                favoritedPropertyIds(userId, properties.getContent());
+        return properties.map(property ->
+                PropertySummaryResponse.from(
+                        property,
+                        favoritedIds.contains(property.getId())
+                ));
     }
 
     public List<PropertyMapResponse> getPropertiesInBounds(
@@ -388,7 +407,7 @@ public class PropertyService {
         propertyEnvironmentRepository.save(environment);
     }
 
-    private PropertyDetailResponse toDetailResponse(Property property) {
+    private PropertyDetailResponse toDetailResponse(Property property, Long userId) {
         Long propertyId = property.getId();
 
         List<PropertyImageResponse> images = propertyImageRepository
@@ -402,7 +421,25 @@ public class PropertyService {
                 .map(PropertyEnvironmentResponse::from)
                 .orElse(null);
 
-        return PropertyDetailResponse.from(property, images, environment);
+        boolean saved = userId != null
+                && favoritePropertyRepository
+                        .existsByUserIdAndPropertyId(userId, propertyId);
+
+        return PropertyDetailResponse.from(property, images, environment, saved);
+    }
+
+    private Set<Long> favoritedPropertyIds(
+            Long userId,
+            List<Property> properties
+    ) {
+        if (userId == null || properties.isEmpty()) {
+            return Set.of();
+        }
+        List<Long> propertyIds = properties.stream()
+                .map(Property::getId)
+                .toList();
+        return favoritePropertyRepository
+                .findFavoritedPropertyIds(userId, propertyIds);
     }
 
     private void validateImages(List<MultipartFile> files) {
