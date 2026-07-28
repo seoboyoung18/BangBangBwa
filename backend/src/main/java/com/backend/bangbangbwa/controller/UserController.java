@@ -2,7 +2,6 @@ package com.backend.bangbangbwa.controller;
 
 import com.backend.bangbangbwa.common.response.ApiResponse;
 import com.backend.bangbangbwa.domain.user.dto.UserResponse;
-//import com.backend.bangbangbwa.domain.user.dto.UserUpdateRequest;
 import com.backend.bangbangbwa.domain.user.dto.UserUpdateRequest;
 import com.backend.bangbangbwa.domain.user.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -14,7 +13,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import com.backend.bangbangbwa.domain.user.dto.ProfileImageResponse;
-import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -54,6 +52,10 @@ public class UserController {
      * 내 정보 수정
      */
     @PatchMapping("/me")
+    @Operation(
+            summary = "내 정보 수정",
+            description = "내 정보를 수정합니다. (핸드폰 번호, 생년월일, 닉네임)"
+    )
     public ResponseEntity<ApiResponse<UserResponse>>
     updateMyInfo(
             @AuthenticationPrincipal Jwt jwt,
