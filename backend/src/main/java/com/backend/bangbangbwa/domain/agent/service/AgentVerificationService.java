@@ -1,5 +1,7 @@
 package com.backend.bangbangbwa.domain.agent.service;
 
+import com.backend.bangbangbwa.common.exception.CustomException;
+import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.domain.agent.dto.*;
 import com.backend.bangbangbwa.domain.agent.entity.AgentVerificationRequest;
 import com.backend.bangbangbwa.domain.agent.entity.AgentVerificationStatus;
@@ -69,9 +71,7 @@ public class AgentVerificationService {
                 licenseVerificationClient.lookup(validatedLicenseNumber);
 
         if (!lookupResult.valid()) {
-            throw new IllegalArgumentException(
-                    "유효한 중개업자 등록정보를 찾을 수 없습니다."
-            );
+            throw new CustomException(ErrorCode.BROKER_LICENSE_NOT_FOUND);
         }
 
         AgentDocumentStorage.StoredFile uploaded =
@@ -136,8 +136,8 @@ public class AgentVerificationService {
         AgentVerificationRequest request =
                 verificationRepository.findByUserId(userId)
                         .orElseThrow(() ->
-                                new IllegalArgumentException(
-                                        "중개사 인증 신청 내역이 없습니다."
+                                new CustomException(
+                                        ErrorCode.BROKER_VERIFICATION_NOT_FOUND
                                 )
                         );
 
@@ -163,8 +163,8 @@ public class AgentVerificationService {
         AgentVerificationRequest request =
                 verificationRepository.findById(verificationId)
                         .orElseThrow(() ->
-                                new IllegalArgumentException(
-                                        "중개사 인증 요청을 찾을 수 없습니다."
+                                new CustomException(
+                                        ErrorCode.BROKER_VERIFICATION_NOT_FOUND
                                 )
                         );
 
@@ -189,8 +189,8 @@ public class AgentVerificationService {
         AgentVerificationRequest request =
                 verificationRepository.findByIdForUpdate(verificationId)
                         .orElseThrow(() ->
-                                new IllegalArgumentException(
-                                        "중개사 인증 요청을 찾을 수 없습니다."
+                                new CustomException(
+                                        ErrorCode.BROKER_VERIFICATION_NOT_FOUND
                                 )
                         );
 
@@ -205,12 +205,13 @@ public class AgentVerificationService {
                         );
 
                 if (updatedRows != 1) {
-                    throw new IllegalStateException(
-                            "사용자 권한 변경에 실패했습니다."
-                    );
+                    throw new CustomException(ErrorCode.USER_NOT_FOUND);
                 }
             }
             case REJECTED -> request.reject(now);
+            default -> throw new CustomException(
+                    ErrorCode.INVALID_VERIFICATION_DECISION
+            );
         }
 
         return AgentVerificationResponse.from(request);
@@ -224,11 +225,11 @@ public class AgentVerificationService {
         }
 
         switch (existing.getStatus()) {
-            case PENDING -> throw new IllegalStateException(
-                    "이미 심사 중인 인증 요청이 있습니다."
+            case PENDING -> throw new CustomException(
+                    ErrorCode.BROKER_VERIFICATION_ALREADY_PENDING
             );
-            case APPROVED -> throw new IllegalStateException(
-                    "이미 중개사 인증이 승인되었습니다."
+            case APPROVED -> throw new CustomException(
+                    ErrorCode.BROKER_VERIFICATION_ALREADY_APPROVED
             );
             case REJECTED -> {
                 // 기존 행을 갱신하여 재신청합니다.
@@ -251,18 +252,14 @@ public class AgentVerificationService {
 
     private String validateLicenseNumber(String licenseNumber) {
         if (licenseNumber == null || licenseNumber.isBlank()) {
-            throw new IllegalArgumentException(
-                    "중개업자 등록번호는 필수입니다."
-            );
+            throw new CustomException(ErrorCode.INVALID_BROKER_LICENSE_FORMAT);
         }
 
         String value = licenseNumber.trim();
 
         // 등록번호는 하이픈을 포함한 입력값 그대로 저장합니다.
         if (value.length() > 50) {
-            throw new IllegalArgumentException(
-                    "중개업자 등록번호는 50자를 초과할 수 없습니다."
-            );
+            throw new CustomException(ErrorCode.INVALID_BROKER_LICENSE_FORMAT);
         }
 
         return value;
@@ -270,22 +267,16 @@ public class AgentVerificationService {
 
     private void validateDocument(MultipartFile document) {
         if (document == null || document.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "인증 서류 파일은 필수입니다."
-            );
+            throw new CustomException(ErrorCode.EMPTY_VERIFICATION_FILE);
         }
 
         if (document.getSize() > MAX_DOCUMENT_SIZE) {
-            throw new IllegalArgumentException(
-                    "인증 서류는 10MB를 초과할 수 없습니다."
-            );
+            throw new CustomException(ErrorCode.VERIFICATION_FILE_SIZE_EXCEEDED);
         }
 
         String contentType = document.getContentType();
         if (contentType == null || !isAllowedContentType(contentType)) {
-            throw new IllegalArgumentException(
-                    "PDF, JPG, PNG, WEBP 파일만 업로드할 수 있습니다."
-            );
+            throw new CustomException(ErrorCode.INVALID_DOCUMENT_TYPE);
         }
     }
 
