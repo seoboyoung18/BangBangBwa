@@ -104,6 +104,31 @@ public class ChecklistController {
         );
     }
 
+    @DeleteMapping("/{meetingId}/items/{itemId}")
+    @Operation(
+            summary = "체크리스트 항목 삭제",
+            description = "회의 참여자가 체크리스트 항목을 삭제합니다.",
+            tags = "Checklist - Common"
+    )
+    public ResponseEntity<ApiResponse<Void>> deleteChecklistItem(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long meetingId,
+            @PathVariable Long itemId
+    ) {
+        checklistService.deleteChecklistItem(
+                extractUserId(jwt),
+                meetingId,
+                itemId
+        );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "체크리스트 항목이 삭제되었습니다.",
+                        null
+                )
+        );
+    }
+
     private Long extractUserId(Jwt jwt) {
         try {
             return Long.valueOf(jwt.getSubject());

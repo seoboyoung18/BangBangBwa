@@ -118,6 +118,33 @@ public class ChecklistService {
     }
 
     //체크리스트 항목 삭제
+    @Transactional
+    public void deleteChecklistItem(
+            Long userId,
+            Long meetingId,
+            Long itemId
+    ) {
+        Checklist checklist = checklistRepository.findByMeeting_Id(meetingId)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.CHECKLIST_NOT_FOUND)
+                );
+
+        validateParticipant(userId, checklist);
+
+        ChecklistItem item =
+                checklistItemRepository
+                        .findByIdAndChecklist_Id(
+                                itemId,
+                                checklist.getId()
+                        )
+                        .orElseThrow(() ->
+                                new CustomException(
+                                        ErrorCode.CHECKLIST_ITEM_NOT_FOUND
+                                )
+                        );
+
+        checklistItemRepository.delete(item);
+    }
 
     //체크리스트 항목 상태 수정
 
