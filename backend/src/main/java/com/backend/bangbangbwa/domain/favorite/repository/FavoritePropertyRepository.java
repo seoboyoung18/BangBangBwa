@@ -22,6 +22,7 @@ public interface FavoritePropertyRepository
             SELECT f.property FROM FavoriteProperty f
             WHERE f.user.id = :userId
               AND f.property.deletedAt IS NULL
+            ORDER BY f.createdAt DESC
             """,
             countQuery = """
             SELECT COUNT(f) FROM FavoriteProperty f
