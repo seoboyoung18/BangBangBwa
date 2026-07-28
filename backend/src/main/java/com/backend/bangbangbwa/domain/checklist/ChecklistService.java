@@ -1,4 +1,67 @@
 package com.backend.bangbangbwa.domain.checklist;
 
+import com.backend.bangbangbwa.common.exception.CustomException;
+import com.backend.bangbangbwa.common.exception.ErrorCode;
+import com.backend.bangbangbwa.domain.checklist.dto.ChecklistResponse;
+import com.backend.bangbangbwa.domain.checklist.entity.Checklist;
+import com.backend.bangbangbwa.domain.checklist.entity.ChecklistItem;
+import com.backend.bangbangbwa.domain.checklist.repository.ChecklistItemRepository;
+import com.backend.bangbangbwa.domain.checklist.repository.ChecklistRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
 public class ChecklistService {
+
+    private final ChecklistRepository checklistRepository;
+    private final ChecklistItemRepository checklistItemRepository;
+
+    @Transactional(readOnly = true)
+    //체크리스트 조회
+    public ChecklistResponse getChecklist(
+            Long userId,
+            Long meetingId
+    ) {
+        Checklist checklist = checklistRepository.findByMeeting_Id(meetingId)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.CHECKLIST_NOT_FOUND)
+                );
+
+        validateParticipant(userId, checklist);
+
+        List<ChecklistItem> items =
+                checklistItemRepository
+                        .findAllByChecklist_IdOrderByIdAsc(
+                                checklist.getId()
+                        );
+
+        return ChecklistResponse.from(checklist, items);
+    }
+
+    //체크리스트 항목 추가
+
+    //체크리스트 항목 수정
+
+    //체크리스트 항목 삭제
+
+    //체크리스트 항목 상태 수정
+
+
+    //-----공통 메서드-----
+    //요청자 검증.
+    private void validateParticipant(
+            Long userId,
+            Checklist checklist
+    ) {
+        if (!checklist.getMeeting().isParticipant(userId)) {
+            throw new CustomException(
+                    ErrorCode.CHECKLIST_ACCESS_DENIED
+            );
+        }
+    }
+
 }
