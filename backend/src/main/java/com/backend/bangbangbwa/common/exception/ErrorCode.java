@@ -9,7 +9,7 @@ public enum ErrorCode {
 
     // User
     USER_NOT_FOUND(404, "사용자를 찾을 수 없습니다."),
-    NICKNAME_ALREADY_EXISTS(404, "이미 사용 중인 닉네임입니다."),
+    NICKNAME_ALREADY_EXISTS(409, "이미 사용 중인 닉네임입니다."),
     USER_ALREADY_DELETED(400, "이미 탈퇴한 회원입니다."),
 
     EMPTY_FILE(400, "업로드할 파일이 없습니다."),
