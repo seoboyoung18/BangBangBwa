@@ -2,10 +2,7 @@ package com.backend.bangbangbwa.domain.checklist;
 
 import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
-import com.backend.bangbangbwa.domain.checklist.dto.ChecklistItemCreateRequest;
-import com.backend.bangbangbwa.domain.checklist.dto.ChecklistItemResponse;
-import com.backend.bangbangbwa.domain.checklist.dto.ChecklistItemUpdateRequest;
-import com.backend.bangbangbwa.domain.checklist.dto.ChecklistResponse;
+import com.backend.bangbangbwa.domain.checklist.dto.*;
 import com.backend.bangbangbwa.domain.checklist.entity.Checklist;
 import com.backend.bangbangbwa.domain.checklist.entity.ChecklistItem;
 import com.backend.bangbangbwa.domain.checklist.repository.ChecklistItemRepository;
@@ -147,6 +144,36 @@ public class ChecklistService {
     }
 
     //체크리스트 항목 상태 수정
+    @Transactional
+    public ChecklistItemResponse updateChecklistItemStatus(
+            Long userId,
+            Long meetingId,
+            Long itemId,
+            ChecklistItemStatusUpdateRequest request
+    ) {
+        Checklist checklist = checklistRepository.findByMeeting_Id(meetingId)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.CHECKLIST_NOT_FOUND)
+                );
+
+        validateParticipant(userId, checklist);
+
+        ChecklistItem item =
+                checklistItemRepository
+                        .findByIdAndChecklist_Id(
+                                itemId,
+                                checklist.getId()
+                        )
+                        .orElseThrow(() ->
+                                new CustomException(
+                                        ErrorCode.CHECKLIST_ITEM_NOT_FOUND
+                                )
+                        );
+
+        item.updateStatus(request.getStatus());
+
+        return ChecklistItemResponse.from(item);
+    }
 
 
     //-----공통 메서드-----

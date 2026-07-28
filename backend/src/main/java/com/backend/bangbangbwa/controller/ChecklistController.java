@@ -4,10 +4,7 @@ import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.common.response.ApiResponse;
 import com.backend.bangbangbwa.domain.checklist.ChecklistService;
-import com.backend.bangbangbwa.domain.checklist.dto.ChecklistItemCreateRequest;
-import com.backend.bangbangbwa.domain.checklist.dto.ChecklistItemResponse;
-import com.backend.bangbangbwa.domain.checklist.dto.ChecklistItemUpdateRequest;
-import com.backend.bangbangbwa.domain.checklist.dto.ChecklistResponse;
+import com.backend.bangbangbwa.domain.checklist.dto.*;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -125,6 +122,35 @@ public class ChecklistController {
                 ApiResponse.success(
                         "체크리스트 항목이 삭제되었습니다.",
                         null
+                )
+        );
+    }
+
+    @PatchMapping("/{meetingId}/items/{itemId}/status")
+    @Operation(
+            summary = "체크리스트 항목 상태 수정",
+            description = "회의 참여자가 체크리스트 항목의 상태를 수정합니다.",
+            tags = "Checklist - Common"
+    )
+    public ResponseEntity<ApiResponse<ChecklistItemResponse>>
+    updateChecklistItemStatus(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long meetingId,
+            @PathVariable Long itemId,
+            @Valid @RequestBody ChecklistItemStatusUpdateRequest request
+    ) {
+        ChecklistItemResponse response =
+                checklistService.updateChecklistItemStatus(
+                        extractUserId(jwt),
+                        meetingId,
+                        itemId,
+                        request
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "체크리스트 항목 상태가 수정되었습니다.",
+                        response
                 )
         );
     }

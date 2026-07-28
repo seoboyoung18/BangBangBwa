@@ -52,4 +52,8 @@ public class ChecklistItem {
         this.memo = memo;
     }
 
+    public void updateStatus(ChecklistItemStatus status) {
+        this.status = status;
+    }
+
 }
