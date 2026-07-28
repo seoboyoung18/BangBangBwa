@@ -9,7 +9,13 @@ public enum ErrorCode {
 
     // User
     USER_NOT_FOUND(404, "사용자를 찾을 수 없습니다."),
+    NICKNAME_ALREADY_EXISTS(409, "이미 사용 중인 닉네임입니다."),
     USER_ALREADY_DELETED(400, "이미 탈퇴한 회원입니다."),
+
+    EMPTY_FILE(400, "업로드할 파일이 없습니다."),
+    INVALID_IMAGE_TYPE(400, "JPEG, PNG, WEBP 이미지 파일만 업로드할 수 있습니다."),
+    FILE_SIZE_EXCEEDED(400, "프로필 이미지는 5MB 이하여야 합니다."),
+    FILE_UPLOAD_FAILED(500, "파일 업로드 중 오류가 발생했습니다."),
 
     // OAuth
     INVALID_SOCIAL_TOKEN(401, "유효하지 않은 소셜 로그인 토큰입니다."),

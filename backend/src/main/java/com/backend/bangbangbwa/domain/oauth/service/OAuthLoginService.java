@@ -37,11 +37,12 @@ public class OAuthLoginService {
                 );
 
         Optional<OAuthAccount> optionalOAuthAccount =
-                oauthAccountService.findByProviderAndProviderId(
+                findExistingOAuthAccount(
                         provider,
-                        userInfo.getProviderId()
+                        userInfo
                 );
 
+        // 최초 가입
         if (optionalOAuthAccount.isEmpty()) {
             User user =
                     userService.createFromOAuth(userInfo);
@@ -55,6 +56,7 @@ public class OAuthLoginService {
             return LoginResult.of(user, true);
         }
 
+        // 기존 사용자 로그인
         OAuthAccount oauthAccount =
                 optionalOAuthAccount.get();
 
@@ -66,11 +68,31 @@ public class OAuthLoginService {
             );
         }
 
-        oauthAccountService.updateProfile(
-                oauthAccount,
-                userInfo
-        );
-
         return LoginResult.of(user, false);
+    }
+
+    private Optional<OAuthAccount> findExistingOAuthAccount(
+            OAuthProvider provider,
+            OAuthUserInfo userInfo
+    ) {
+        Optional<OAuthAccount> byProviderId =
+                oauthAccountService.findByProviderAndProviderId(
+                        provider,
+                        userInfo.getProviderId()
+                );
+
+        if (byProviderId.isPresent()) {
+            return byProviderId;
+        }
+
+        if (userInfo.getEmail() == null
+                || userInfo.getEmail().isBlank()) {
+            return Optional.empty();
+        }
+
+        return oauthAccountService.findByProviderAndEmail(
+                provider,
+                userInfo.getEmail()
+        );
     }
 }

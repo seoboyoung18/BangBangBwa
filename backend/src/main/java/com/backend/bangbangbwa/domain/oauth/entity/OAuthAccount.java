@@ -68,11 +68,7 @@ public class OAuthAccount {
         this.createdAt = LocalDateTime.now();
     }
 
-    public void updateOAuthProfile(
-            String email,
-            String profileImage
-    ) {
-        this.email = email;
+    public void updateProfileImage(String profileImage) {
         this.profileImage = profileImage;
     }
 }

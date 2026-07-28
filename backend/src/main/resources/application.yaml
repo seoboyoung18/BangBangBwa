@@ -14,7 +14,12 @@ spring:
     properties:
       hibernate:
         format_sql: true
-
+        
+cloud:
+  aws:
+    region: ap-northeast-2
+    s3:
+      bucket: ${AWS_S3_BUCKET}
   servlet:
     multipart:
       max-file-size: 10MB
