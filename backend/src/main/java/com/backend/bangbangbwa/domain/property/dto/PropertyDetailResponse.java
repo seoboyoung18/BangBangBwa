@@ -62,6 +62,15 @@ public class PropertyDetailResponse {
             List<PropertyImageResponse> images,
             PropertyEnvironmentResponse environment
     ) {
+        return from(property, images, environment, false);
+    }
+
+    public static PropertyDetailResponse from(
+            Property property,
+            List<PropertyImageResponse> images,
+            PropertyEnvironmentResponse environment,
+            boolean saved
+    ) {
         return new PropertyDetailResponse(
                 property.getId(),
                 property.getTitle(),
@@ -84,8 +93,7 @@ public class PropertyDetailResponse {
                 property.getTotalFloor(),
                 property.getDescription(),
                 property.getStatus().getValue(),
-                // TODO(favorite): favorite_property 구현 후 로그인 유저 기준으로 채울 것
-                false,
+                saved,
                 property.getCreatedAt(),
                 images,
                 environment
