@@ -26,10 +26,11 @@ public class PropertySummaryResponse {
     private Double area;
     private Integer floor;
     private Integer totalFloor;
+    private Integer rooms;
     private String status;
     private Boolean saved;
 
-    public static PropertySummaryResponse from(Property property) {
+    public static PropertySummaryResponse from(Property property, boolean saved) {
         return new PropertySummaryResponse(
                 property.getId(),
                 property.getTitle(),
@@ -43,9 +44,9 @@ public class PropertySummaryResponse {
                 property.getArea(),
                 property.getFloor(),
                 property.getTotalFloor(),
+                property.getRooms(),
                 property.getStatus().getValue(),
-                // TODO(favorite): favorite_property 구현 후 로그인 유저 기준으로 채울 것
-                false
+                saved
         );
     }
 }
