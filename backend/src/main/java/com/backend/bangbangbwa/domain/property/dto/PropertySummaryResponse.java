@@ -30,10 +30,6 @@ public class PropertySummaryResponse {
     private String status;
     private Boolean saved;
 
-    public static PropertySummaryResponse from(Property property) {
-        return from(property, false);
-    }
-
     public static PropertySummaryResponse from(Property property, boolean saved) {
         return new PropertySummaryResponse(
                 property.getId(),
