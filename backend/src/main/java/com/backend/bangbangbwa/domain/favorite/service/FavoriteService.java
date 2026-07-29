@@ -2,12 +2,9 @@ package com.backend.bangbangbwa.domain.favorite.service;
 
 import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
-import com.backend.bangbangbwa.domain.favorite.entity.FavoriteProperty;
 import com.backend.bangbangbwa.domain.favorite.repository.FavoritePropertyRepository;
 import com.backend.bangbangbwa.domain.property.dto.PropertySummaryResponse;
-import com.backend.bangbangbwa.domain.property.entity.Property;
 import com.backend.bangbangbwa.domain.property.repository.PropertyRepository;
-import com.backend.bangbangbwa.domain.user.entity.User;
 import com.backend.bangbangbwa.domain.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -25,36 +22,39 @@ public class FavoriteService {
     private final UserRepository userRepository;
 
     @Transactional
-    public boolean toggleFavorite(Long userId, Long propertyId) {
-        Property property = propertyRepository
-                .findByIdAndDeletedAtIsNull(propertyId)
-                .orElseThrow(() ->
-                        new CustomException(ErrorCode.PROPERTY_NOT_FOUND)
-                );
+    public void addFavorite(Long userId, Long propertyId) {
+        validateActiveUser(userId);
+        validateActiveProperty(propertyId);
 
-        if (favoritePropertyRepository
-                .existsByUserIdAndPropertyId(userId, propertyId)) {
-            favoritePropertyRepository
-                    .deleteByUserIdAndPropertyId(userId, propertyId);
-            return false;
-        }
+        favoritePropertyRepository.insertIgnoreConflict(userId, propertyId);
+    }
 
-        User user = userRepository.getReferenceById(userId);
-        favoritePropertyRepository.save(
-                FavoriteProperty.builder()
-                        .user(user)
-                        .property(property)
-                        .build()
-        );
-        return true;
+    @Transactional
+    public void removeFavorite(Long userId, Long propertyId) {
+        favoritePropertyRepository
+                .deleteByUserIdAndPropertyId(userId, propertyId);
     }
 
     public Page<PropertySummaryResponse> getMyFavorites(
             Long userId,
             Pageable pageable
     ) {
+        validateActiveUser(userId);
+
         return favoritePropertyRepository
                 .findFavoritedProperties(userId, pageable)
                 .map(property -> PropertySummaryResponse.from(property, true));
+    }
+
+    private void validateActiveUser(Long userId) {
+        if (userRepository.findByIdAndDeletedAtIsNull(userId).isEmpty()) {
+            throw new CustomException(ErrorCode.USER_NOT_FOUND);
+        }
+    }
+
+    private void validateActiveProperty(Long propertyId) {
+        if (propertyRepository.findByIdAndDeletedAtIsNull(propertyId).isEmpty()) {
+            throw new CustomException(ErrorCode.PROPERTY_NOT_FOUND);
+        }
     }
 }
