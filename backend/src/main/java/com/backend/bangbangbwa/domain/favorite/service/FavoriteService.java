@@ -25,7 +25,7 @@ public class FavoriteService {
     private final UserRepository userRepository;
 
     @Transactional
-    public void addFavorite(Long userId, Long propertyId) {
+    public boolean toggleFavorite(Long userId, Long propertyId) {
         Property property = propertyRepository
                 .findByIdAndDeletedAtIsNull(propertyId)
                 .orElseThrow(() ->
@@ -34,7 +34,9 @@ public class FavoriteService {
 
         if (favoritePropertyRepository
                 .existsByUserIdAndPropertyId(userId, propertyId)) {
-            return;
+            favoritePropertyRepository
+                    .deleteByUserIdAndPropertyId(userId, propertyId);
+            return false;
         }
 
         User user = userRepository.getReferenceById(userId);
@@ -44,12 +46,7 @@ public class FavoriteService {
                         .property(property)
                         .build()
         );
-    }
-
-    @Transactional
-    public void removeFavorite(Long userId, Long propertyId) {
-        favoritePropertyRepository
-                .deleteByUserIdAndPropertyId(userId, propertyId);
+        return true;
     }
 
     public Page<PropertySummaryResponse> getMyFavorites(
