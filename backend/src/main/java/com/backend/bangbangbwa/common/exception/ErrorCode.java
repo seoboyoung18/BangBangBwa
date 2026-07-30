@@ -67,6 +67,14 @@ public enum ErrorCode {
     CHECKLIST_GENERATION_FAILED(500, "체크리스트 생성에 실패했습니다."),
     CHECKLIST_ITEM_LIMIT_EXCEEDED( 409, "체크리스트 항목은 최대 20개까지 등록할 수 있습니다." ),
 
+    // Report
+    REPORT_NOT_FOUND(404, "리포트를 찾을 수 없습니다."),
+    REPORT_ACCESS_DENIED(403, "해당 리포트에 접근할 권한이 없습니다."),
+    SESSION_NOT_ENDED(409, "세션이 아직 종료되지 않아 리포트를 생성할 수 없습니다."),
+    REPORT_NOT_COMPLETED(409, "리포트 생성이 아직 완료되지 않았습니다."),
+    REPORT_GENERATION_FAILED(500, "리포트 생성에 실패했습니다."),
+    PDF_GENERATION_FAILED(500, "리포트 PDF 생성 중 오류가 발생했습니다."),
+
     // Common
     INVALID_REQUEST(400, "잘못된 요청입니다."),
     INTERNAL_SERVER_ERROR(500, "서버 내부 오류가 발생했습니다.");
