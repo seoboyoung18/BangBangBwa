@@ -4,6 +4,7 @@ import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureBatchCreateRequest;
 import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureCreateRequest;
+import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureDefectResponse;
 import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureResponse;
 import com.backend.bangbangbwa.domain.detection.dto.DefectCreateRequest;
 import com.backend.bangbangbwa.domain.detection.entity.Defect;
@@ -38,7 +39,7 @@ public class DetectionService {
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
-    public List<SessionCaptureResponse> createCaptures(
+    public List<SessionCaptureDefectResponse> createCaptures(
             Long userId,
             Long sessionId,
             List<MultipartFile> images,
@@ -77,6 +78,20 @@ public class DetectionService {
         }
 
         return sessionCaptureRepository.saveAllAndFlush(captures).stream()
+                .map(SessionCaptureDefectResponse::from)
+                .toList();
+    }
+
+    public List<SessionCaptureResponse> getCaptures(
+            Long userId,
+            Long sessionId
+    ) {
+        RtcSession session = getSession(sessionId);
+        validateTenant(session, userId);
+
+        return sessionCaptureRepository
+                .findBySession_SessionIdOrderByCapturedAtDesc(sessionId)
+                .stream()
                 .map(SessionCaptureResponse::from)
                 .toList();
     }

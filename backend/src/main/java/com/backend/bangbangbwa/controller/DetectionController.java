@@ -5,7 +5,7 @@ import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.common.response.ApiResponse;
 import com.backend.bangbangbwa.domain.detection.DetectionService;
 import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureBatchCreateRequest;
-import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureResponse;
+import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureDefectResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -43,7 +43,7 @@ public class DetectionController {
             summary = "세션 캡처 저장",
             description = "세입자가 선택한 이미지와 탐지 결과를 저장합니다."
     )
-    public ResponseEntity<ApiResponse<List<SessionCaptureResponse>>>
+    public ResponseEntity<ApiResponse<List<SessionCaptureDefectResponse>>>
     createCaptures(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable Long sessionId,
@@ -56,7 +56,7 @@ public class DetectionController {
         SessionCaptureBatchCreateRequest request =
                 parseAndValidateMetadata(metadata);
 
-        List<SessionCaptureResponse> response =
+        List<SessionCaptureDefectResponse> response =
                 detectionService.createCaptures(
                         extractUserId(jwt),
                         sessionId,
