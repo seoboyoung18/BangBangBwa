@@ -6,6 +6,8 @@ import com.backend.bangbangbwa.common.response.ApiResponse;
 import com.backend.bangbangbwa.domain.agent.dto.AgentVerificationResponse;
 import com.backend.bangbangbwa.domain.agent.dto.LicenseCheckResponse;
 import com.backend.bangbangbwa.domain.agent.service.AgentVerificationService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -15,12 +17,14 @@ import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/agent-verifications")
+@Tag(name = "중개사 인증", description = "중개사 인증")
 @RequiredArgsConstructor
 public class AgentVerificationController {
 
     private final AgentVerificationService agentVerificationService;
 
     @GetMapping("/license-check")
+    @Operation(summary = "중개사 번호 인증", description= "중개사 번호를 기반으로 인증합니다.")
     public ApiResponse<LicenseCheckResponse> checkLicense(
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam String licenseNumber
@@ -34,6 +38,7 @@ public class AgentVerificationController {
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "중개사 번호와 서류 인증", description= "중개사 번호와 서류를 신청합니다")
     public ApiResponse<AgentVerificationResponse> submit(
             @AuthenticationPrincipal Jwt jwt,
             @RequestPart("licenseNumber") String licenseNumber,
@@ -52,6 +57,7 @@ public class AgentVerificationController {
     }
 
     @GetMapping("/me")
+    @Operation(summary = "중개사 인증 신청 조회", description= "중개사 인증 신청 내역을 조회합니다.")
     public ApiResponse<AgentVerificationResponse> getMine(
             @AuthenticationPrincipal Jwt jwt
     ) {
