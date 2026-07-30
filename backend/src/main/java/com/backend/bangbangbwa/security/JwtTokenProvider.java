@@ -41,6 +41,7 @@ public class JwtTokenProvider {
                         )
                 )
                 .claim("tokenType", "ACCESS")
+                .claim("role", user.getRole().name())
                 .build();
 
         JwsHeader header = JwsHeader

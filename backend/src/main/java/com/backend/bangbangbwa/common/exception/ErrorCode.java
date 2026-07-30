@@ -59,6 +59,23 @@ public enum ErrorCode {
     SESSION_ALREADY_ENDED(409, "이미 종료된 RTC 세션입니다."),
     SESSION_EXPIRED(409, "세션이 만료되었습니다."),
 
+    // Agent Verification
+    INVALID_BROKER_LICENSE_FORMAT(400, "중개업자 등록번호 형식이 올바르지 않습니다."),
+    BROKER_LICENSE_NOT_FOUND(404, "공공데이터에서 중개업자 정보를 찾을 수 없습니다."),
+    INVALID_BROKER_BUSINESS_STATUS(400, "영업 중인 중개업소만 인증을 신청할 수 있습니다."),
+    BROKER_VERIFICATION_ALREADY_PENDING(409, "이미 심사 중인 중개사 인증 요청이 있습니다."),
+    BROKER_VERIFICATION_ALREADY_APPROVED(409, "이미 중개사 인증이 승인되었습니다."),
+    BROKER_VERIFICATION_NOT_FOUND(404, "중개사 인증 요청을 찾을 수 없습니다."),
+    AGENT_VERIFICATION_ALREADY_REVIEWED(409, "이미 심사가 완료된 중개사 인증 요청입니다."),
+    INVALID_AGENT_VERIFICATION_STATUS(409, "현재 인증 상태에서는 요청한 작업을 수행할 수 없습니다."),
+    INVALID_VERIFICATION_DECISION(400, "승인 또는 반려만 선택할 수 있습니다."),
+    EXTERNAL_PUBLIC_API_FAILED(502, "공공데이터 API 호출에 실패했습니다."),
+    EXTERNAL_PUBLIC_API_TIMEOUT(504, "공공데이터 API 응답 시간이 초과되었습니다."),
+    INVALID_DOCUMENT_TYPE(400, "PDF, JPG, PNG, WEBP 서류만 업로드할 수 있습니다."),
+    EMPTY_VERIFICATION_FILE(400, "업로드할 인증 서류가 없습니다."),
+    VERIFICATION_FILE_SIZE_EXCEEDED(400, "인증 서류는 10MB 이하여야 합니다."),
+    ADMIN_ACCESS_DENIED(403, "관리자 권한이 필요합니다."),
+
     // Checklist
     CHECKLIST_NOT_FOUND(404, "체크리스트를 찾을 수 없습니다."),
     CHECKLIST_ITEM_NOT_FOUND(404, "체크리스트 항목을 찾을 수 없습니다."),
