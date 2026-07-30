@@ -248,6 +248,10 @@ public class Property {
         }
     }
 
+    public void changeStatus(PropertyStatus status) {
+        this.status = status;
+    }
+
     public void delete() {
         this.deletedAt = LocalDateTime.now();
     }

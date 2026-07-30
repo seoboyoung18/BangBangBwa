@@ -9,6 +9,7 @@ import com.backend.bangbangbwa.domain.property.dto.PropertyDetailResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertyImageResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertyMapResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertySearchRequest;
+import com.backend.bangbangbwa.domain.property.dto.PropertyStatusUpdateRequest;
 import com.backend.bangbangbwa.domain.property.dto.PropertySummaryResponse;
 import com.backend.bangbangbwa.domain.property.dto.PropertyUpdateRequest;
 import com.backend.bangbangbwa.domain.property.service.PropertyService;
@@ -85,6 +86,31 @@ public class PropertyController {
         return ResponseEntity.ok(
                 ApiResponse.success(
                         "매물 수정이 완료되었습니다.",
+                        response
+                )
+        );
+    }
+
+    @PatchMapping("/{propertyId:\\d+}/status")
+    @Operation(summary = "매물 거래 상태 변경", description = "중개사가 자신이 등록한 매물의 거래 상태를 변경합니다")
+    public ResponseEntity<ApiResponse<PropertyDetailResponse>>
+    changeStatus(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long propertyId,
+            @Valid @RequestBody PropertyStatusUpdateRequest request
+    ) {
+        Long userId = extractUserId(jwt);
+
+        PropertyDetailResponse response =
+                propertyService.changeStatus(
+                        propertyId,
+                        userId,
+                        request.getStatus()
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "매물 거래 상태가 변경되었습니다.",
                         response
                 )
         );

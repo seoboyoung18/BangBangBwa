@@ -16,6 +16,7 @@ import com.backend.bangbangbwa.domain.property.dto.PropertySummaryResponse;
 import com.backend.bangbangbwa.domain.property.entity.Property;
 import com.backend.bangbangbwa.domain.property.entity.PropertyEnvironment;
 import com.backend.bangbangbwa.domain.property.entity.PropertyImage;
+import com.backend.bangbangbwa.domain.property.entity.PropertyStatus;
 import com.backend.bangbangbwa.domain.property.entity.RoomType;
 import com.backend.bangbangbwa.domain.property.entity.TransactionType;
 import com.backend.bangbangbwa.domain.property.event.PropertyImageDeletedEvent;
@@ -210,6 +211,27 @@ public class PropertyService {
         }
 
         property.delete();
+    }
+
+    @Transactional
+    public PropertyDetailResponse changeStatus(
+            Long propertyId,
+            Long userId,
+            String status
+    ) {
+        Property property = propertyRepository
+                .findByIdAndDeletedAtIsNull(propertyId)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.PROPERTY_NOT_FOUND)
+                );
+
+        if (!property.getRegistrant().getId().equals(userId)) {
+            throw new CustomException(ErrorCode.PROPERTY_ACCESS_DENIED);
+        }
+
+        property.changeStatus(PropertyStatus.from(status));
+
+        return toDetailResponse(property, userId);
     }
 
     @Transactional

@@ -31,6 +31,7 @@ public enum ErrorCode {
     PROPERTY_ACCESS_DENIED(403, "해당 매물에 대한 권한이 없습니다."),
     INVALID_TRANSACTION_TYPE(400, "유효하지 않은 거래 유형입니다."),
     INVALID_ROOM_TYPE(400, "유효하지 않은 방 종류입니다."),
+    INVALID_PROPERTY_STATUS(400, "유효하지 않은 매물 상태입니다."),
     MONTHLY_RENT_REQUIRED(400, "월세는 필수입니다."),
     DEPOSIT_REQUIRED(400, "거래 유형 변경 시 보증금(매매가)은 필수입니다."),
 
