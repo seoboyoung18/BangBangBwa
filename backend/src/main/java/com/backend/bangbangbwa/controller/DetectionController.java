@@ -6,8 +6,10 @@ import com.backend.bangbangbwa.common.response.ApiResponse;
 import com.backend.bangbangbwa.domain.detection.DetectionService;
 import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureBatchCreateRequest;
 import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureDefectResponse;
+import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
@@ -17,6 +19,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -49,7 +52,17 @@ public class DetectionController {
             @PathVariable Long sessionId,
             @RequestPart("images") List<MultipartFile> images,
             @Parameter(
-                    description = "이미지 순서에 맞춘 캡처 메타데이터 JSON 문자열"
+                    description = """
+                            이미지 순서에 맞춘 JSON 문자열입니다.<br>
+                            이미지 1장: `{"captures":[{}]}`<br>
+                            이미지 2장: `{"captures":[{},{}]}`<br>
+                            탐지 결과 예시:
+                            `{"captures":[{"defects":[{"type":"MOLD","confidence":0.92,"description":"창틀 곰팡이 의심"}]}]}`
+                            """,
+                    schema = @Schema(
+                            type = "string",
+                            example = "{\"captures\":[{}]}"
+                    )
             )
             @RequestPart("metadata") String metadata
     ) {
@@ -67,6 +80,30 @@ public class DetectionController {
         return ResponseEntity.status(HttpStatus.CREATED).body(
                 ApiResponse.created(
                         "세션 캡처를 저장했습니다.",
+                        response
+                )
+        );
+    }
+
+    @GetMapping
+    @Operation(
+            summary = "세션 캡처 목록 조회",
+            description = "세입자가 해당 세션에 저장한 이미지 목록을 조회합니다."
+    )
+    public ResponseEntity<ApiResponse<List<SessionCaptureResponse>>>
+    getCaptures(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long sessionId
+    ) {
+        List<SessionCaptureResponse> response =
+                detectionService.getCaptures(
+                        extractUserId(jwt),
+                        sessionId
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "세션 캡처 목록을 조회했습니다.",
                         response
                 )
         );
