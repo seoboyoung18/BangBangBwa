@@ -2,6 +2,9 @@ package com.backend.bangbangbwa.domain.meeting.service;
 
 import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
+import com.backend.bangbangbwa.domain.checklist.entity.Checklist;
+import com.backend.bangbangbwa.domain.checklist.repository.ChecklistItemRepository;
+import com.backend.bangbangbwa.domain.checklist.repository.ChecklistRepository;
 import com.backend.bangbangbwa.domain.meeting.dto.MeetingCreateRequest;
 import com.backend.bangbangbwa.domain.meeting.dto.MeetingPreferredTimesUpdateRequest;
 import com.backend.bangbangbwa.domain.meeting.dto.MeetingResponse;
@@ -30,6 +33,8 @@ public class MeetingService {
     private final MeetingRepository meetingRepository;
     private final UserRepository userRepository;
     private final PropertyRepository propertyRepository;
+    private final ChecklistRepository checklistRepository;
+    private final ChecklistItemRepository checklistItemRepository;
 
     @Transactional
     public MeetingResponse createMeetings(
@@ -297,6 +302,13 @@ public class MeetingService {
 
         meeting.confirm(scheduledAt);
 
+        Checklist checklist = Checklist.builder()
+                .meeting(meeting)
+                .title("입주 체크리스트") // 이 부분 추후에 매물 이름 포함하도록 할 수 있음.
+                .build();
+
+        checklistRepository.save(checklist);
+
         return MeetingResponse.from(meeting);
     }
 
@@ -339,6 +351,7 @@ public class MeetingService {
 
             case CONFIRMED -> {
                 validateCancellationDeadline(meeting);
+                deleteChecklist(meeting.getId());
                 meeting.cancel();
             }
 
@@ -566,5 +579,16 @@ public class MeetingService {
                     ErrorCode.MEETING_CANCEL_DEADLINE_PASSED
             );
         }
+    }
+
+    private void deleteChecklist(Long meetingId) {
+        checklistRepository
+                .findByMeeting_Id(meetingId)
+                .ifPresent(checklist -> {
+                    checklistItemRepository
+                            .deleteAllByChecklist_Id(checklist.getId());
+
+                    checklistRepository.delete(checklist);
+                });
     }
 }

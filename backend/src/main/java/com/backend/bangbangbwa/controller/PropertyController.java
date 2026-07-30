@@ -158,6 +158,7 @@ public class PropertyController {
     @Operation(summary = "매물 목록 조회", description = "조건에 맞는 매물 목록을 조회합니다")
     public ResponseEntity<ApiResponse<Page<PropertySummaryResponse>>>
     getProperties(
+            @AuthenticationPrincipal Jwt jwt,
             @RequestParam(required = false) String query,
             @RequestParam(required = false) String sigungu,
             @RequestParam(required = false) String transactionType,
@@ -182,7 +183,8 @@ public class PropertyController {
         Page<PropertySummaryResponse> response =
                 propertyService.getProperties(
                         request,
-                        pageable
+                        pageable,
+                        extractUserIdOrNull(jwt)
                 );
 
         return ResponseEntity.ok(
@@ -262,10 +264,11 @@ public class PropertyController {
     @Operation(summary = "매물 상세 조회", description = "매물 상세 정보를 조회합니다")
     public ResponseEntity<ApiResponse<PropertyDetailResponse>>
     getProperty(
+            @AuthenticationPrincipal Jwt jwt,
             @PathVariable Long propertyId
     ) {
         PropertyDetailResponse response =
-                propertyService.getProperty(propertyId);
+                propertyService.getProperty(propertyId, extractUserIdOrNull(jwt));
 
         return ResponseEntity.ok(
                 ApiResponse.success(
@@ -291,5 +294,9 @@ public class PropertyController {
 
     private Long extractUserId(Jwt jwt) {
         return Long.valueOf(jwt.getSubject());
+    }
+
+    private Long extractUserIdOrNull(Jwt jwt) {
+        return jwt != null ? Long.valueOf(jwt.getSubject()) : null;
     }
 }

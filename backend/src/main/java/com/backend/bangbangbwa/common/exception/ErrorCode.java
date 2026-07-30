@@ -75,6 +75,14 @@ public enum ErrorCode {
     VERIFICATION_FILE_SIZE_EXCEEDED(400, "인증 서류는 10MB 이하여야 합니다."),
     ADMIN_ACCESS_DENIED(403, "관리자 권한이 필요합니다."),
 
+    // Checklist
+    CHECKLIST_NOT_FOUND(404, "체크리스트를 찾을 수 없습니다."),
+    CHECKLIST_ITEM_NOT_FOUND(404, "체크리스트 항목을 찾을 수 없습니다."),
+    CHECKLIST_ALREADY_EXISTS(409, "해당 미팅의 체크리스트가 이미 존재합니다."),
+    CHECKLIST_ACCESS_DENIED(403, "해당 체크리스트에 접근할 권한이 없습니다."),
+    CHECKLIST_GENERATION_FAILED(500, "체크리스트 생성에 실패했습니다."),
+    CHECKLIST_ITEM_LIMIT_EXCEEDED( 409, "체크리스트 항목은 최대 20개까지 등록할 수 있습니다." ),
+
     // Common
     INVALID_REQUEST(400, "잘못된 요청입니다."),
     INTERNAL_SERVER_ERROR(500, "서버 내부 오류가 발생했습니다.");
