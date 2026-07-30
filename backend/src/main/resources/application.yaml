@@ -46,11 +46,3 @@ app:
   rtc:
     join-base-url: ${RTC_JOIN_BASE_URL}
     signaling-url: ${RTC_SIGNALING_URL}
-
-agent:
-  # TODO : API 키값 발급받고 추가하기
-  license:
-    # S3에 올려둔 landBizInfo CSV 객체 키
-    csv-key: ${AGENT_LICENSE_CSV_KEY:agent-verifications/land-biz-info.csv}
-    # 공공데이터 CSV 인코딩 (CP949/EUC-KR로 받은 경우 MS949로 변경)
-    csv-charset: ${AGENT_LICENSE_CSV_CHARSET:UTF-8}
