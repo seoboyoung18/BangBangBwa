@@ -7,8 +7,10 @@ import com.backend.bangbangbwa.domain.detection.DetectionService;
 import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureBatchCreateRequest;
 import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -21,8 +23,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
+import java.util.Set;
 
 @RestController
 @RequiredArgsConstructor
@@ -31,6 +35,8 @@ import java.util.List;
 public class DetectionController {
 
     private final DetectionService detectionService;
+    private final ObjectMapper objectMapper;
+    private final Validator validator;
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(
@@ -42,9 +48,14 @@ public class DetectionController {
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable Long sessionId,
             @RequestPart("images") List<MultipartFile> images,
-            @Valid @RequestPart("metadata")
-            SessionCaptureBatchCreateRequest request
+            @Parameter(
+                    description = "이미지 순서에 맞춘 캡처 메타데이터 JSON 문자열"
+            )
+            @RequestPart("metadata") String metadata
     ) {
+        SessionCaptureBatchCreateRequest request =
+                parseAndValidateMetadata(metadata);
+
         List<SessionCaptureResponse> response =
                 detectionService.createCaptures(
                         extractUserId(jwt),
@@ -70,6 +81,30 @@ public class DetectionController {
             return Long.valueOf(jwt.getSubject());
         } catch (NumberFormatException exception) {
             throw new CustomException(ErrorCode.INVALID_ACCESS_TOKEN);
+        }
+    }
+
+    private SessionCaptureBatchCreateRequest parseAndValidateMetadata(
+            String metadata
+    ) {
+        try {
+            SessionCaptureBatchCreateRequest request =
+                    objectMapper.readValue(
+                            metadata,
+                            SessionCaptureBatchCreateRequest.class
+                    );
+
+            Set<ConstraintViolation<SessionCaptureBatchCreateRequest>>
+                    violations = validator.validate(request);
+            if (!violations.isEmpty()) {
+                throw new CustomException(ErrorCode.INVALID_REQUEST);
+            }
+
+            return request;
+        } catch (CustomException exception) {
+            throw exception;
+        } catch (Exception exception) {
+            throw new CustomException(ErrorCode.INVALID_REQUEST);
         }
     }
 }
