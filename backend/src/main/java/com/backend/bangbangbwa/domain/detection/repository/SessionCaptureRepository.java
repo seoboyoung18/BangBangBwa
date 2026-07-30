@@ -19,4 +19,9 @@ public interface SessionCaptureRepository
             Long captureId,
             Long sessionId
     );
+
+    boolean existsByIdAndSession_SessionId(
+            Long captureId,
+            Long sessionId
+    );
 }

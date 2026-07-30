@@ -7,9 +7,11 @@ import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureCreateRequest;
 import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureDefectResponse;
 import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureResponse;
 import com.backend.bangbangbwa.domain.detection.dto.DefectCreateRequest;
+import com.backend.bangbangbwa.domain.detection.dto.DefectResponse;
 import com.backend.bangbangbwa.domain.detection.entity.Defect;
 import com.backend.bangbangbwa.domain.detection.entity.SessionCapture;
 import com.backend.bangbangbwa.domain.detection.event.CaptureImageUploadedEvent;
+import com.backend.bangbangbwa.domain.detection.repository.DefectRepository;
 import com.backend.bangbangbwa.domain.detection.repository.SessionCaptureRepository;
 import com.backend.bangbangbwa.domain.property.storage.StorageService;
 import com.backend.bangbangbwa.domain.session.entity.RtcSession;
@@ -35,6 +37,7 @@ public class DetectionService {
 
     private final SessionRepository sessionRepository;
     private final SessionCaptureRepository sessionCaptureRepository;
+    private final DefectRepository defectRepository;
     private final StorageService storageService;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -96,6 +99,22 @@ public class DetectionService {
                 .toList();
     }
 
+    public List<DefectResponse> getDefects(
+            Long userId,
+            Long sessionId,
+            Long captureId
+    ) {
+        RtcSession session = getSession(sessionId);
+        validateTenant(session, userId);
+        validateCapture(sessionId, captureId);
+
+        return defectRepository
+                .findByCapture_IdOrderByCreatedAtAsc(captureId)
+                .stream()
+                .map(DefectResponse::from)
+                .toList();
+    }
+
     private RtcSession getSession(Long sessionId) {
         return sessionRepository
                 .findWithMeetingById(sessionId)
@@ -110,6 +129,19 @@ public class DetectionService {
     ) {
         if (!session.getMeeting().isTenant(userId)) {
             throw new CustomException(ErrorCode.SESSION_ACCESS_DENIED);
+        }
+    }
+
+    private void validateCapture(
+            Long sessionId,
+            Long captureId
+    ) {
+        if (!sessionCaptureRepository
+                .existsByIdAndSession_SessionId(
+                        captureId,
+                        sessionId
+                )) {
+            throw new CustomException(ErrorCode.CAPTURE_NOT_FOUND);
         }
     }
 

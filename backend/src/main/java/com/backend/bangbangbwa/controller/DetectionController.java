@@ -7,6 +7,7 @@ import com.backend.bangbangbwa.domain.detection.DetectionService;
 import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureBatchCreateRequest;
 import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureDefectResponse;
 import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureResponse;
+import com.backend.bangbangbwa.domain.detection.dto.DefectResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -104,6 +105,32 @@ public class DetectionController {
         return ResponseEntity.ok(
                 ApiResponse.success(
                         "세션 캡처 목록을 조회했습니다.",
+                        response
+                )
+        );
+    }
+
+    @GetMapping("/{captureId}/defects")
+    @Operation(
+            summary = "캡처 하자 목록 조회",
+            description = "세션 캡처 이미지에서 탐지된 하자 목록을 조회합니다."
+    )
+    public ResponseEntity<ApiResponse<List<DefectResponse>>>
+    getDefects(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long sessionId,
+            @PathVariable Long captureId
+    ) {
+        List<DefectResponse> response =
+                detectionService.getDefects(
+                        extractUserId(jwt),
+                        sessionId,
+                        captureId
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "캡처 하자 목록을 조회했습니다.",
                         response
                 )
         );
