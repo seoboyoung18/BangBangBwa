@@ -5,6 +5,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -38,6 +40,32 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity.badRequest()
                 .body(ApiResponse.fail(400, message));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMaxUploadSizeExceeded(
+            MaxUploadSizeExceededException e
+    ) {
+        return ResponseEntity.badRequest()
+                .body(
+                        ApiResponse.fail(
+                                ErrorCode.IMAGE_SIZE_EXCEEDED.getStatus(),
+                                ErrorCode.IMAGE_SIZE_EXCEEDED.getMessage()
+                        )
+                );
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMissingRequestPart(
+            MissingServletRequestPartException e
+    ) {
+        return ResponseEntity.badRequest()
+                .body(
+                        ApiResponse.fail(
+                                ErrorCode.INVALID_REQUEST.getStatus(),
+                                ErrorCode.INVALID_REQUEST.getMessage()
+                        )
+                );
     }
 
     @ExceptionHandler(Exception.class)
