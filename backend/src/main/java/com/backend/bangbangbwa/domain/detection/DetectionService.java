@@ -50,7 +50,7 @@ public class DetectionService {
     ) {
         RtcSession session = getSession(sessionId);
         validateTenant(session, userId);
-        validateRequest(images, request);
+        validateCaptureCount(images, request);
         validateImages(images);
 
         List<SessionCapture> captures = new ArrayList<>();
@@ -145,25 +145,12 @@ public class DetectionService {
         }
     }
 
-    private void validateRequest(
+    private void validateCaptureCount(
             List<MultipartFile> images,
             SessionCaptureBatchCreateRequest request
     ) {
-        if (request == null
-                || request.getCaptures() == null
-                || images == null
-                || images.size() != request.getCaptures().size()) {
+        if (images.size() != request.getCaptures().size()) {
             throw new CustomException(ErrorCode.INVALID_REQUEST);
-        }
-
-        for (SessionCaptureCreateRequest captureRequest
-                : request.getCaptures()) {
-            if (captureRequest == null
-                    || captureRequest.getDefects() != null
-                    && captureRequest.getDefects().stream()
-                    .anyMatch(defect -> defect == null)) {
-                throw new CustomException(ErrorCode.INVALID_REQUEST);
-            }
         }
     }
 
@@ -191,10 +178,6 @@ public class DetectionService {
             SessionCapture capture,
             List<DefectCreateRequest> defectRequests
     ) {
-        if (defectRequests == null) {
-            return;
-        }
-
         for (DefectCreateRequest request : defectRequests) {
             Defect defect = Defect.builder()
                     .type(request.getType())

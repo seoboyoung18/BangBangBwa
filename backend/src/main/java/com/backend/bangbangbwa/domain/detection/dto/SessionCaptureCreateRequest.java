@@ -16,6 +16,6 @@ public class SessionCaptureCreateRequest {
     private LocalDateTime capturedAt;
 
     @NotNull(message = "탐지 결과 목록은 필수입니다.")
-    @Valid
-    private List<DefectCreateRequest> defects = new ArrayList<>();
+    private List<@NotNull @Valid DefectCreateRequest> defects =
+            new ArrayList<>();
 }
