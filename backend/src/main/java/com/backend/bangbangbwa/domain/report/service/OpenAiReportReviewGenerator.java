@@ -80,9 +80,11 @@ public class OpenAiReportReviewGenerator implements ReportReviewGenerator {
 
         Map<String, Object> requestBody = Map.of(
                 "model", model,
-                "max_tokens", maxTokens,
+                // gpt-5.x 등 최신 모델은 max_tokens를 거부하고 max_completion_tokens를 요구한다.
+                "max_completion_tokens", maxTokens,
                 "messages", List.of(
-                        Map.of("role", "system", "content", SYSTEM_PROMPT),
+                        // 최신 모델은 system 대신 developer role을 사용한다.
+                        Map.of("role", "developer", "content", SYSTEM_PROMPT),
                         Map.of("role", "user", "content", userContent)
                 )
         );
