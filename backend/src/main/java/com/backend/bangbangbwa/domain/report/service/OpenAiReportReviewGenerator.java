@@ -14,11 +14,12 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
 /**
- * OpenAI GPT(비전) 기반 총평 생성 구현체.
+ * SSAFY GMS 프록시를 통한 Anthropic Claude(비전) 기반 총평 생성 구현체.
  *
  * <p>체크리스트/하자 정보를 텍스트로, 캡쳐 이미지를 이미지 입력으로 함께 전달하여
  * 임차인에게 도움이 되는 한국어 총평을 생성합니다.
@@ -30,6 +31,9 @@ public class OpenAiReportReviewGenerator implements ReportReviewGenerator {
 
     /** 비용/용량 보호를 위해 모델에 전달할 캡쳐 이미지 최대 개수 */
     private static final int MAX_IMAGES = 10;
+
+    /** Anthropic Messages API 버전 헤더 값 */
+    private static final String ANTHROPIC_VERSION = "2023-06-01";
 
     private static final String SYSTEM_PROMPT = """
             너는 부동산 매물 방문 점검 리포트를 작성하는 전문가야.
@@ -51,10 +55,10 @@ public class OpenAiReportReviewGenerator implements ReportReviewGenerator {
     public OpenAiReportReviewGenerator(
             RestClient restClient,
             StorageService storageService,
-            @Value("${report.ai.openai.api-key:}") String apiKey,
-            @Value("${report.ai.openai.base-url:https://api.openai.com/v1}") String baseUrl,
-            @Value("${report.ai.openai.model:gpt-4o}") String model,
-            @Value("${report.ai.openai.max-tokens:800}") int maxTokens
+            @Value("${gms.api-key:}") String apiKey,
+            @Value("${gms.base-url:https://gms.ssafy.io/gmsapi/api.anthropic.com}") String baseUrl,
+            @Value("${gms.model:claude-sonnet-4-6}") String model,
+            @Value("${gms.max-tokens:1024}") int maxTokens
     ) {
         this.restClient = restClient;
         this.storageService = storageService;
@@ -71,36 +75,42 @@ public class OpenAiReportReviewGenerator implements ReportReviewGenerator {
             List<CaptureResponse> captures
     ) {
         if (!StringUtils.hasText(apiKey)) {
-            log.warn("OpenAI API 키가 설정되지 않아 AI 총평 생성을 건너뜁니다.");
+            log.warn("GMS API 키가 설정되지 않아 AI 총평 생성을 건너뜁니다.");
             return null;
         }
 
         List<Map<String, Object>> userContent =
                 buildUserContent(propertyTitle, checklist, captures);
 
+        // Anthropic Messages API: system은 최상위 필드, messages에는 user 메시지만 담는다.
         Map<String, Object> requestBody = Map.of(
                 "model", model,
-                // gpt-5.x 등 최신 모델은 max_tokens를 거부하고 max_completion_tokens를 요구한다.
-                "max_completion_tokens", maxTokens,
+                "max_tokens", maxTokens,
+                "system", SYSTEM_PROMPT,
                 "messages", List.of(
-                        // 최신 모델은 system 대신 developer role을 사용한다.
-                        Map.of("role", "developer", "content", SYSTEM_PROMPT),
                         Map.of("role", "user", "content", userContent)
                 )
         );
 
-        OpenAiChatResponse response = restClient.post()
-                .uri(baseUrl + "/chat/completions")
-                .header("Authorization", "Bearer " + apiKey)
+        log.info(
+                "[AI 요청] url={}, model={}, keyLength={}, 이미지={}장",
+                baseUrl + "/v1/messages", model, apiKey.length(), userContent.size() - 1
+        );
+        log.info("[AI 요청] Claude로 전송되는 텍스트:\n{}", userContent.get(0).get("text"));
+
+        AnthropicMessageResponse response = restClient.post()
+                .uri(baseUrl + "/v1/messages")
+                .header("x-api-key", apiKey)
+                .header("anthropic-version", ANTHROPIC_VERSION)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(requestBody)
                 .retrieve()
-                .body(OpenAiChatResponse.class);
+                .body(AnthropicMessageResponse.class);
 
         String content = extractContent(response);
 
         if (!StringUtils.hasText(content)) {
-            log.warn("OpenAI 응답에서 총평 텍스트를 찾지 못했습니다.");
+            log.warn("Claude 응답에서 총평 텍스트를 찾지 못했습니다.");
             return null;
         }
 
@@ -129,15 +139,12 @@ public class OpenAiReportReviewGenerator implements ReportReviewGenerator {
                     continue;
                 }
 
-                String dataUri = toDataUri(capture.getImageUrl());
-                if (dataUri == null) {
+                Map<String, Object> imageBlock = buildImageBlock(capture.getImageUrl());
+                if (imageBlock == null) {
                     continue;
                 }
 
-                content.add(Map.of(
-                        "type", "image_url",
-                        "image_url", Map.of("url", dataUri)
-                ));
+                content.add(imageBlock);
                 imageCount++;
             }
         }
@@ -146,12 +153,21 @@ public class OpenAiReportReviewGenerator implements ReportReviewGenerator {
     }
 
     /**
-     * 캡쳐 이미지를 private 스토리지에서 내려받아 base64 data URI로 변환합니다.
+     * 캡쳐 이미지를 private 스토리지에서 내려받아 Anthropic 이미지 블록으로 변환합니다.
+     * Anthropic은 {@code data:} 접두사 없이 base64 데이터와 media_type을 분리해서 받습니다.
      * 특정 이미지를 불러오지 못하더라도 총평 생성을 막지 않도록, 실패 시 해당 이미지만 제외합니다.
      */
-    private String toDataUri(String imageUrl) {
+    private Map<String, Object> buildImageBlock(String imageUrl) {
         try {
-            return storageService.download(imageUrl).toDataUri();
+            StorageService.BinaryContent image = storageService.download(imageUrl);
+            return Map.of(
+                    "type", "image",
+                    "source", Map.of(
+                            "type", "base64",
+                            "media_type", image.contentType(),
+                            "data", Base64.getEncoder().encodeToString(image.bytes())
+                    )
+            );
         } catch (Exception exception) {
             log.warn(
                     "캡쳐 이미지를 불러오지 못해 AI 입력에서 제외합니다. imageUrl={}",
@@ -228,30 +244,24 @@ public class OpenAiReportReviewGenerator implements ReportReviewGenerator {
         return defects;
     }
 
-    private String extractContent(OpenAiChatResponse response) {
-        if (response == null
-                || response.choices() == null
-                || response.choices().isEmpty()) {
+    private String extractContent(AnthropicMessageResponse response) {
+        if (response == null || response.content() == null) {
             return null;
         }
 
-        OpenAiChatResponse.Choice choice = response.choices().get(0);
-        if (choice == null || choice.message() == null) {
-            return null;
+        for (AnthropicMessageResponse.ContentBlock block : response.content()) {
+            if ("text".equals(block.type()) && StringUtils.hasText(block.text())) {
+                return block.text();
+            }
         }
-
-        return choice.message().content();
+        return null;
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private record OpenAiChatResponse(List<Choice> choices) {
+    private record AnthropicMessageResponse(List<ContentBlock> content) {
 
         @JsonIgnoreProperties(ignoreUnknown = true)
-        private record Choice(Message message) {
-        }
-
-        @JsonIgnoreProperties(ignoreUnknown = true)
-        private record Message(String content) {
+        private record ContentBlock(String type, String text) {
         }
     }
 }

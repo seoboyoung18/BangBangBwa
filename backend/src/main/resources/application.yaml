@@ -47,10 +47,8 @@ app:
     signaling-url: ${RTC_SIGNALING_URL}
     signaling-token-expiration: 300000
 
-report:
-  ai:
-    openai:
-      api-key: ${GMS_API_KEY}
-      base-url: https://gms.ssafy.io/gmsapi/api.openai.com/v1
-      model: gpt-4o
-      max-tokens: 800
+gms:
+  api-key: ${GMS_KEY:}
+  base-url: https://gms.ssafy.io/gmsapi/api.anthropic.com
+  model: claude-sonnet-4-6
+  max-tokens: 1024
