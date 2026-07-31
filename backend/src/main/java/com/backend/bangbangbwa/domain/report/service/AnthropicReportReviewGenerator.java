@@ -34,7 +34,7 @@ import java.util.Map;
 /**
  * GMS를 경유해 Anthropic Claude로 총평을 생성하는 구현체.
  *
- * <p>체크리스트와 하자 분석 결과를 텍스트로 전달하여 임차인에게 도움이 되는
+ * <p>체크리스트와 하자 분석 결과, 압축된 캡쳐 이미지를 전달하여 임차인에게 도움이 되는
  * 한국어 총평을 생성합니다.
  * API 키가 없거나 호출에 실패하면 {@code null}을 반환합니다.
  */
@@ -50,7 +50,7 @@ public class AnthropicReportReviewGenerator implements ReportReviewGenerator {
 
     private static final String SYSTEM_PROMPT = """
             너는 부동산 매물 방문 점검 리포트를 작성하는 전문가야.
-            아래에 제공되는 체크리스트 결과와 하자(defect) 분석 결과를 종합해서
+            아래에 제공되는 체크리스트 결과, 하자(defect) 분석 결과와 캡쳐 이미지를 종합해서
             임차인이 계약 여부를 판단하는 데 도움이 되는 총평을 한국어로 작성해줘.
             - 3~5문장 분량으로 간결하게 작성해.
             - 발견된 하자와 주의할 점을 우선적으로 언급해.
@@ -304,7 +304,7 @@ public class AnthropicReportReviewGenerator implements ReportReviewGenerator {
             }
         }
 
-        text.append("\n위 정보를 종합해서 총평을 작성해줘.");
+        text.append("\n위 정보와 첨부된 캡쳐 이미지를 종합해서 총평을 작성해줘.");
 
         return text.toString();
     }
