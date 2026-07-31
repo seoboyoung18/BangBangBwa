@@ -14,17 +14,15 @@ spring:
     properties:
       hibernate:
         format_sql: true
-
-  servlet:
-    multipart:
-      max-file-size: 5MB
-      max-request-size: 50MB
-
 cloud:
   aws:
     region: ap-northeast-2
     s3:
       bucket: ${AWS_S3_BUCKET}
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 50MB
 
 jwt:
   secret: ${JWT_SECRET}
@@ -47,6 +45,7 @@ app:
   rtc:
     join-base-url: ${RTC_JOIN_BASE_URL}
     signaling-url: ${RTC_SIGNALING_URL}
+    signaling-token-expiration: 300000
 
 report:
   ai:
