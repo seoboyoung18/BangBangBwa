@@ -57,18 +57,16 @@ public class GmsDocumentAnalysisClient implements DocumentAnalysisClient {
             }
             """;
 
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private final RestClient restClient;
-    private final ObjectMapper objectMapper;
     private final String apiKey;
     private final String model;
 
     public GmsDocumentAnalysisClient(
-            ObjectMapper objectMapper,
             @Value("${gms.base-url}") String baseUrl,
             @Value("${gms.api-key}") String apiKey,
             @Value("${gms.model}") String model
     ) {
-        this.objectMapper = objectMapper;
         this.restClient = RestClient.builder().baseUrl(baseUrl).build();
         this.apiKey = apiKey;
         this.model = model;
