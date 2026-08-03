@@ -1,6 +1,7 @@
 package com.backend.bangbangbwa.domain.detection.repository;
 
 import com.backend.bangbangbwa.domain.detection.entity.SessionCapture;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -17,5 +18,14 @@ public interface SessionCaptureRepository
     boolean existsByIdAndSession_SessionId(
             Long captureId,
             Long sessionId
+    );
+
+    /**
+     * 미팅에 속한 세션의 캡쳐를 하자와 함께 캡쳐 시각 순으로 조회합니다.
+     * 리포트 조립 시 하자(defect) N+1을 피하기 위해 {@link EntityGraph}로 함께 로딩합니다.
+     */
+    @EntityGraph(attributePaths = "defects")
+    List<SessionCapture> findBySession_Meeting_IdOrderByCapturedAtAsc(
+            Long meetingId
     );
 }

@@ -7,10 +7,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
+import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
@@ -58,6 +60,32 @@ public class S3StorageService implements StorageService {
 
         } catch (IOException exception) {
             throw new CustomException(ErrorCode.FILE_UPLOAD_FAILED);
+        }
+    }
+
+    @Override
+    public BinaryContent download(String imageUrl) {
+        String objectKey = extractObjectKey(imageUrl);
+
+        if (!StringUtils.hasText(objectKey)) {
+            throw new CustomException(ErrorCode.FILE_DOWNLOAD_FAILED);
+        }
+
+        try {
+            GetObjectRequest request = GetObjectRequest.builder()
+                    .bucket(bucket)
+                    .key(objectKey)
+                    .build();
+
+            ResponseBytes<GetObjectResponse> object =
+                    s3Client.getObjectAsBytes(request);
+
+            return new BinaryContent(
+                    object.asByteArray(),
+                    object.response().contentType()
+            );
+        } catch (Exception exception) {
+            throw new CustomException(ErrorCode.FILE_DOWNLOAD_FAILED);
         }
     }
 

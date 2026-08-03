@@ -16,6 +16,7 @@ public enum ErrorCode {
     INVALID_IMAGE_TYPE(400, "JPEG, PNG, WEBP 이미지 파일만 업로드할 수 있습니다."),
     FILE_SIZE_EXCEEDED(400, "프로필 이미지는 5MB 이하여야 합니다."),
     FILE_UPLOAD_FAILED(500, "파일 업로드 중 오류가 발생했습니다."),
+    FILE_DOWNLOAD_FAILED(500, "파일 다운로드 중 오류가 발생했습니다."),
 
     // OAuth
     INVALID_SOCIAL_TOKEN(401, "유효하지 않은 소셜 로그인 토큰입니다."),
@@ -92,6 +93,15 @@ public enum ErrorCode {
     CHECKLIST_ACCESS_DENIED(403, "해당 체크리스트에 접근할 권한이 없습니다."),
     CHECKLIST_GENERATION_FAILED(500, "체크리스트 생성에 실패했습니다."),
     CHECKLIST_ITEM_LIMIT_EXCEEDED( 409, "체크리스트 항목은 최대 20개까지 등록할 수 있습니다." ),
+
+    // Report
+    REPORT_ALREADY_EXISTS(409, "리포트가 존재합니다."),
+    REPORT_NOT_FOUND(404, "리포트를 찾을 수 없습니다."),
+    REPORT_ACCESS_DENIED(403, "해당 리포트에 접근할 권한이 없습니다."),
+    SESSION_NOT_ENDED(409, "세션이 아직 종료되지 않아 리포트를 생성할 수 없습니다."),
+    REPORT_NOT_COMPLETED(409, "리포트 생성이 아직 완료되지 않았습니다."),
+    REPORT_GENERATION_FAILED(500, "리포트 생성에 실패했습니다."),
+    PDF_GENERATION_FAILED(500, "리포트 PDF 생성 중 오류가 발생했습니다."),
 
     // Common
     INVALID_REQUEST(400, "잘못된 요청입니다."),

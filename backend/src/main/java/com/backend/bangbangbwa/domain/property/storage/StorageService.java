@@ -1,8 +1,9 @@
 package com.backend.bangbangbwa.domain.property.storage;
 
+import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.time.Duration;
+import java.util.Base64;
 
 public interface StorageService {
 
@@ -11,8 +12,29 @@ public interface StorageService {
     void delete(String imageUrl);
 
     /**
-     * 저장된 이미지 URL에 대해 조회용 presigned URL을 발급합니다.
-     * 버킷이 비공개인 경우 이 URL로만 이미지를 열람할 수 있습니다.
+     * 스토리지에 저장된 이미지를 바이트로 내려받습니다.
+     * 버킷을 private으로 유지한 채 AI 전송·PDF 임베딩에 필요한 원본 바이트를 얻기 위해 사용합니다.
      */
-    String createPresignedGetUrl(String imageUrl, Duration duration);
+    BinaryContent download(String imageUrl);
+
+    /**
+     * 다운로드한 바이너리와 콘텐츠 타입을 담는 값 객체.
+     */
+    record BinaryContent(byte[] bytes, String contentType) {
+
+        private static final String DEFAULT_CONTENT_TYPE = "application/octet-stream";
+
+        /**
+         * {@code data:<type>;base64,<data>} 형식의 data URI로 변환합니다.
+         * OpenAI 이미지 입력과 PDF {@code <img>} 임베딩에서 공통으로 사용됩니다.
+         */
+        public String toDataUri() {
+            String type = StringUtils.hasText(contentType)
+                    ? contentType
+                    : DEFAULT_CONTENT_TYPE;
+
+            return "data:" + type + ";base64,"
+                    + Base64.getEncoder().encodeToString(bytes);
+        }
+    }
 }
