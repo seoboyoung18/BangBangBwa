@@ -35,7 +35,10 @@ public interface PropertyRepository extends JpaRepository<Property, Long> {
               AND p.status <> com.backend.bangbangbwa.domain.property.entity.PropertyStatus.COMPLETED
               AND (:query IS NULL OR p.title LIKE %:query%
                                   OR p.sigungu LIKE %:query%
-                                  OR p.dong LIKE %:query%)
+                                  OR p.dong LIKE %:query%
+                                  OR EXISTS (SELECT e FROM PropertyEnvironment e
+                                             WHERE e.property = p
+                                               AND e.nearestStationName LIKE %:query%))
               AND (:sigungu IS NULL OR p.sigungu = :sigungu)
               AND (:transactionType IS NULL OR p.transactionType = :transactionType)
               AND (:roomType IS NULL OR p.roomType = :roomType)
