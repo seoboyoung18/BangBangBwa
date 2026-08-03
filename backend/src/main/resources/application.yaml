@@ -14,15 +14,17 @@ spring:
     properties:
       hibernate:
         format_sql: true
+
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 120MB
+
 cloud:
   aws:
     region: ap-northeast-2
     s3:
       bucket: ${AWS_S3_BUCKET}
-  servlet:
-    multipart:
-      max-file-size: 10MB
-      max-request-size: 50MB
 
 jwt:
   secret: ${JWT_SECRET}

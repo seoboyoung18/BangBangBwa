@@ -4,12 +4,15 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Base64;
+import java.time.Duration;
 
 public interface StorageService {
 
     String upload(MultipartFile file, String directory);
 
     void delete(String imageUrl);
+
+    String createPresignedGetUrl(String imageUrl, Duration duration);
 
     /**
      * 스토리지에 저장된 이미지를 바이트로 내려받습니다.

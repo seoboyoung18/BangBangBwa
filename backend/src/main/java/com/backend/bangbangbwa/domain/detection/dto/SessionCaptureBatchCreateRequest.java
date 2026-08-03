@@ -1,7 +1,6 @@
 package com.backend.bangbangbwa.domain.detection.dto;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -13,7 +12,7 @@ import java.util.List;
 @NoArgsConstructor
 public class SessionCaptureBatchCreateRequest {
 
-    @NotEmpty(message = "저장할 캡처 정보가 최소 한 개 필요합니다.")
+    @NotNull(message = "캡처 정보 목록은 필수입니다.")
     private List<@NotNull @Valid SessionCaptureCreateRequest> captures =
             new ArrayList<>();
 }

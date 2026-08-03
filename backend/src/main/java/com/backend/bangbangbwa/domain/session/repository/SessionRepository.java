@@ -3,6 +3,7 @@ package com.backend.bangbangbwa.domain.session.repository;
 import com.backend.bangbangbwa.domain.session.entity.RtcSession;
 import com.backend.bangbangbwa.domain.session.entity.SessionStatus;
 import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -11,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import jakarta.persistence.LockModeType;
 
 public interface SessionRepository
         extends JpaRepository<RtcSession, Long> {
@@ -40,6 +42,21 @@ public interface SessionRepository
             WHERE s.sessionId = :sessionId
             """)
     Optional<RtcSession> findWithMeetingById(
+            @Param("sessionId") Long sessionId
+    );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @EntityGraph(attributePaths = {
+            "meeting",
+            "meeting.tenant",
+            "meeting.agent"
+    })
+    @Query("""
+            SELECT s
+            FROM RtcSession s
+            WHERE s.sessionId = :sessionId
+            """)
+    Optional<RtcSession> findWithMeetingByIdForUpdate(
             @Param("sessionId") Long sessionId
     );
 

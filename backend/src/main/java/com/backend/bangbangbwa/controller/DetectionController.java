@@ -5,6 +5,7 @@ import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.common.response.ApiResponse;
 import com.backend.bangbangbwa.domain.detection.DetectionService;
 import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureBatchCreateRequest;
+import com.backend.bangbangbwa.domain.detection.dto.AiCaptureSaveResult;
 import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureDefectResponse;
 import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureResponse;
 import com.backend.bangbangbwa.domain.detection.dto.DefectResponse;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.ObjectMapper;
@@ -53,7 +55,12 @@ public class DetectionController {
     createCaptures(
             Authentication authentication,
             @PathVariable Long sessionId,
-            @RequestPart("images") List<MultipartFile> images,
+            @RequestHeader(
+                    value = "Idempotency-Key",
+                    required = false
+            ) String idempotencyKey,
+            @RequestPart(value = "images", required = false)
+            List<MultipartFile> images,
             @Parameter(
                     description = """
                             이미지 순서에 맞춘 JSON 문자열입니다.<br>
@@ -73,23 +80,39 @@ public class DetectionController {
     ) {
         SessionCaptureBatchCreateRequest request =
                 parseAndValidateMetadata(metadata);
+        List<MultipartFile> normalizedImages =
+                images == null ? List.of() : images;
 
-        List<SessionCaptureDefectResponse> response;
         if (hasAiServerAuthority(authentication)) {
-            response = detectionService.createAiCaptures(
+            AiCaptureSaveResult result = detectionService.createAiCaptures(
                     sessionId,
-                    images,
+                    idempotencyKey,
+                    normalizedImages,
                     request
             );
-        } else {
-            response = detectionService.createCaptures(
-                    extractUserId(authentication),
-                    sessionId,
-                    images,
-                    request
+            if (!result.created()) {
+                return ResponseEntity.ok(
+                        ApiResponse.success(
+                                "이미 처리된 AI 캡처 요청입니다.",
+                                result.captures()
+                        )
+                );
+            }
+            return ResponseEntity.status(HttpStatus.CREATED).body(
+                    ApiResponse.created(
+                            "세션 캡처를 저장했습니다.",
+                            result.captures()
+                    )
             );
         }
 
+        List<SessionCaptureDefectResponse> response =
+                detectionService.createCaptures(
+                        extractUserId(authentication),
+                        sessionId,
+                        normalizedImages,
+                        request
+                );
         return ResponseEntity.status(HttpStatus.CREATED).body(
                 ApiResponse.created(
                         "세션 캡처를 저장했습니다.",
