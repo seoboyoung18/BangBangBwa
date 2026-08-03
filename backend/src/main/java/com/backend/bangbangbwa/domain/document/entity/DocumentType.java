@@ -9,7 +9,8 @@ import java.util.Arrays;
 @Getter
 public enum DocumentType {
     REGISTER("등기부등본"),
-    BUILDING_LEDGER("건축물대장");
+    BUILDING_LEDGER("건축물대장"),
+    CONTRACT("임대차계약서");
 
     private final String value;
 

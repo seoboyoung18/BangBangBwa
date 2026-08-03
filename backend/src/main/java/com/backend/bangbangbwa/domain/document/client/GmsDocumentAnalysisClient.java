@@ -21,7 +21,7 @@ public class GmsDocumentAnalysisClient implements DocumentAnalysisClient {
     private static final String ANTHROPIC_VERSION = "2023-06-01";
     private static final int MAX_TOKENS = 2000;
 
-    private static final String SYSTEM_PROMPT = """
+    private static final String REGISTER_SYSTEM_PROMPT = """
             너는 부동산 권리관계 분석 전문가다. 첨부된 등기부등본 또는 건축물대장을 분석해
             아래 항목을 추출하고, 제공된 매물 정보와 대조해 위험도를 판정하라.
 
@@ -57,6 +57,36 @@ public class GmsDocumentAnalysisClient implements DocumentAnalysisClient {
             }
             """;
 
+    private static final String CONTRACT_SYSTEM_PROMPT = """
+            너는 부동산 임대차 계약 검토 전문가다. 첨부된 임대차계약서에서
+            임차인(세입자)에게 불리하거나 법적으로 위험한 조항을 찾아, 각 조항의
+            문제점과 위험도를 판정하라.
+
+            [검토 관점]
+            - 보증금 반환 조건 (반환 시기·금액을 임대인 재량에 맡기는지)
+            - 위약금·손해배상 (과다 몰수, 편면적 부담)
+            - 계약 해지·갱신 (임대인 일방 해지, 갱신 거절, 과도한 퇴거 기한)
+            - 원상복구 범위 (통상 사용에 따른 마모까지 전가)
+            - 관리비·수선 부담 (임의 인상, 임대인 수선의무 전가)
+            - 분쟁·소송 제한 (관할 편면 지정, 소송 제기 금지 등)
+            주택임대차보호법·민법·약관규제법 위반 소지도 함께 지적하라.
+
+            [판정]
+            - 위험: 강행법규 위반/무효 소지 또는 임차인에게 현저히 불리
+            - 주의: 다소 불리하나 협의 여지 있음
+            - 안전: 문제 없음
+
+            반드시 아래 JSON 스키마로만 응답하라. 코드블록·설명 없이 JSON 객체만 출력하라.
+            {
+              "documentType": "임대차계약서",
+              "riskLevel": "안전 | 주의 | 위험",
+              "summary": "한 줄 요약",
+              "findings": [
+                { "clause": "제N조", "issue": "문제점", "riskLevel": "안전 | 주의 | 위험", "reason": "근거(관련 법 조항 포함)" }
+              ]
+            }
+            """;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final RestClient restClient;
     private final String apiKey;
@@ -84,7 +114,7 @@ public class GmsDocumentAnalysisClient implements DocumentAnalysisClient {
         Map<String, Object> requestBody = Map.of(
                 "model", model,
                 "max_tokens", MAX_TOKENS,
-                "system", SYSTEM_PROMPT,
+                "system", systemPrompt(documentType),
                 "messages", List.of(Map.of(
                         "role", "user",
                         "content", List.of(
@@ -118,7 +148,17 @@ public class GmsDocumentAnalysisClient implements DocumentAnalysisClient {
         return parse(responseBody);
     }
 
+    private String systemPrompt(DocumentType documentType) {
+        return documentType == DocumentType.CONTRACT
+                ? CONTRACT_SYSTEM_PROMPT
+                : REGISTER_SYSTEM_PROMPT;
+    }
+
     private String buildUserText(DocumentType documentType, DocumentContext context) {
+        if (documentType == DocumentType.CONTRACT) {
+            return "서류 종류: " + documentType.getValue()
+                    + "\n위 임대차계약서를 분석하고, JSON 스키마로만 응답하라.";
+        }
         String address = context != null && context.address() != null
                 ? context.address()
                 : "(주소 정보 없음)";
