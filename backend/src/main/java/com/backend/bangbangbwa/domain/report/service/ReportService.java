@@ -22,6 +22,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -30,6 +31,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ReportService {
+
+    private static final DateTimeFormatter FILE_NAME_DATE_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyyMMdd");
 
     private final ReportRepository reportRepository;
     private final SessionRepository sessionRepository;
@@ -147,9 +151,27 @@ public class ReportService {
         byte[] pdf = reportPdfGenerator.generate(detail, propertyTitle);
 
         return new ReportPdfContent(
-                "report-" + report.getReportId() + ".pdf",
+                buildFileName(report, propertyTitle),
                 pdf
         );
+    }
+
+    /**
+     * 다운로드 파일명을 {@code {매물명}_점검리포트_{yyyyMMdd}.pdf} 형식으로 만든다.
+     * 매물명이 없으면 리포트 번호로 대체하고, 파일명에 부적합한 문자는 밑줄로 치환한다.
+     */
+    private String buildFileName(Report report, String propertyTitle) {
+        String name = (propertyTitle == null || propertyTitle.isBlank())
+                ? "리포트" + report.getReportId()
+                : propertyTitle.trim();
+
+        String safeName = name.replaceAll("[\\\\/:*?\"<>|\\s]+", "_");
+
+        String date = report.getCreatedAt() == null
+                ? ""
+                : "_" + report.getCreatedAt().format(FILE_NAME_DATE_FORMATTER);
+
+        return safeName + "_점검리포트" + date + ".pdf";
     }
 
     private Map<Long, String> loadTitles(List<Long> propertyIds) {
