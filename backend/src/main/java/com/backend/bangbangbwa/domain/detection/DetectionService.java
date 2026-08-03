@@ -183,6 +183,10 @@ public class DetectionService {
                     .type(request.getType())
                     .confidence(request.getConfidence())
                     .description(request.getDescription())
+                    .bboxXCenter(request.getBboxXCenter())
+                    .bboxYCenter(request.getBboxYCenter())
+                    .bboxWidth(request.getBboxWidth())
+                    .bboxHeight(request.getBboxHeight())
                     .build();
             capture.addDefect(defect);
         }
