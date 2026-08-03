@@ -37,6 +37,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -59,6 +60,7 @@ public class PropertyService {
     private static final long MAX_IMAGE_FILE_SIZE = 5L * 1024 * 1024;
     private static final Set<String> ALLOWED_IMAGE_CONTENT_TYPES =
             Set.of("image/jpeg", "image/jpg", "image/png", "image/webp");
+    private static final Duration IMAGE_URL_DURATION = Duration.ofMinutes(60);
 
     @Transactional
     public PropertyDetailResponse createProperty(
@@ -434,7 +436,13 @@ public class PropertyService {
         List<PropertyImageResponse> images = propertyImageRepository
                 .findByPropertyIdOrderBySequenceAsc(propertyId)
                 .stream()
-                .map(PropertyImageResponse::from)
+                .map(image -> PropertyImageResponse.of(
+                        image,
+                        storageService.createPresignedGetUrl(
+                                image.getImageUrl(),
+                                IMAGE_URL_DURATION
+                        )
+                ))
                 .toList();
 
         PropertyEnvironmentResponse environment = propertyEnvironmentRepository
