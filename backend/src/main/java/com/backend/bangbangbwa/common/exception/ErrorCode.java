@@ -55,6 +55,14 @@ public enum ErrorCode {
     IMAGE_SIZE_EXCEEDED(400, "이미지 파일 크기가 허용치를 초과했습니다."),
     STORAGE_NOT_CONFIGURED(503, "이미지 저장소가 아직 설정되지 않았습니다."),
 
+    // Property Document (AI 서류 검증)
+    INVALID_DOCUMENT_CATEGORY(400, "유효하지 않은 서류 종류입니다. (등기부등본/건축물대장)"),
+    UNSUPPORTED_DOCUMENT_FILE_TYPE(400, "서류는 PDF 파일만 업로드할 수 있습니다."),
+    DOCUMENT_FILE_SIZE_EXCEEDED(400, "서류 파일 크기가 허용치를 초과했습니다."),
+    DOCUMENT_NOT_FOUND(404, "서류를 찾을 수 없습니다."),
+    DOCUMENT_NOT_READY(409, "서류 분석이 아직 완료되지 않았습니다."),
+    DOCUMENT_ANALYSIS_FAILED(500, "서류 AI 분석에 실패했습니다."),
+
     // Session
     SESSION_NOT_FOUND(404, "존재하지 않는 RTC 세션입니다."),
     SESSION_ACCESS_DENIED(403, "해당 RTC 세션에 접근할 권한이 없습니다."),

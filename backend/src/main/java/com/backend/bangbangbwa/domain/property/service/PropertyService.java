@@ -37,9 +37,12 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Service
@@ -58,7 +61,8 @@ public class PropertyService {
     private static final int MAX_IMAGES_PER_PROPERTY = 10;
     private static final long MAX_IMAGE_FILE_SIZE = 5L * 1024 * 1024;
     private static final Set<String> ALLOWED_IMAGE_CONTENT_TYPES =
-            Set.of("image/jpeg", "image/png", "image/webp");
+            Set.of("image/jpeg", "image/jpg", "image/png", "image/webp");
+    private static final Duration IMAGE_URL_DURATION = Duration.ofMinutes(60);
 
     @Transactional
     public PropertyDetailResponse createProperty(
@@ -343,10 +347,13 @@ public class PropertyService {
 
         Set<Long> favoritedIds =
                 favoritedPropertyIds(userId, properties.getContent());
+        Map<Long, String> thumbnails =
+                thumbnailUrls(properties.getContent());
         return properties.map(property ->
                 PropertySummaryResponse.from(
                         property,
-                        favoritedIds.contains(property.getId())
+                        favoritedIds.contains(property.getId()),
+                        thumbnails.get(property.getId())
                 ));
     }
 
@@ -371,11 +378,44 @@ public class PropertyService {
 
         Set<Long> favoritedIds =
                 favoritedPropertyIds(userId, properties.getContent());
+        Map<Long, String> thumbnails =
+                thumbnailUrls(properties.getContent());
         return properties.map(property ->
                 PropertySummaryResponse.from(
                         property,
-                        favoritedIds.contains(property.getId())
+                        favoritedIds.contains(property.getId()),
+                        thumbnails.get(property.getId())
                 ));
+    }
+
+    /**
+     * 매물 목록의 대표 이미지(첫 번째 이미지) URL을 매물 ID별로 조회합니다.
+     * 이미지 조회 N+1을 피하기 위해 한 번의 쿼리로 가져오고,
+     * 비공개 버킷 대응을 위해 presigned URL로 변환합니다.
+     */
+    private Map<Long, String> thumbnailUrls(List<Property> properties) {
+        if (properties.isEmpty()) {
+            return Map.of();
+        }
+
+        List<Long> propertyIds = properties.stream()
+                .map(Property::getId)
+                .toList();
+
+        Map<Long, String> thumbnails = new HashMap<>();
+        for (Object[] row :
+                propertyImageRepository.findFirstImagesByPropertyIds(propertyIds)) {
+            Long propertyId = ((Number) row[0]).longValue();
+            String imageUrl = (String) row[1];
+            thumbnails.put(
+                    propertyId,
+                    storageService.createPresignedGetUrl(
+                            imageUrl,
+                            IMAGE_URL_DURATION
+                    )
+            );
+        }
+        return thumbnails;
     }
 
     public List<PropertyMapResponse> getPropertiesInBounds(
@@ -434,7 +474,13 @@ public class PropertyService {
         List<PropertyImageResponse> images = propertyImageRepository
                 .findByPropertyIdOrderBySequenceAsc(propertyId)
                 .stream()
-                .map(PropertyImageResponse::from)
+                .map(image -> PropertyImageResponse.of(
+                        image,
+                        storageService.createPresignedGetUrl(
+                                image.getImageUrl(),
+                                IMAGE_URL_DURATION
+                        )
+                ))
                 .toList();
 
         PropertyEnvironmentResponse environment = propertyEnvironmentRepository

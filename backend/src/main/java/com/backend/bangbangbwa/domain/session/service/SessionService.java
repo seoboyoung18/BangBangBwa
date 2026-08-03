@@ -192,6 +192,12 @@ public class SessionService {
                 getSession(sessionId);
 
         /*
+         * 세션이 종료되면 연결된 회의를 완료 상태로 전환합니다.
+         * 완료 시점(session.ended_at)을 기준으로 보관/정리가 이뤄집니다.
+         */
+        endedSession.getMeeting().complete();
+
+        /*
          * 이벤트는 현재 트랜잭션 커밋 이후 처리됩니다.
          * DB 커밋 실패 시 WebSocket 방은 닫히지 않습니다.
          */

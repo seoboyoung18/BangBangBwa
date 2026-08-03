@@ -50,6 +50,23 @@ public class DetectionService {
     ) {
         RtcSession session = getSession(sessionId);
         validateTenant(session, userId);
+        return saveCaptures(session, images, request);
+    }
+
+    @Transactional
+    public List<SessionCaptureDefectResponse> createAiCaptures(
+            Long sessionId,
+            List<MultipartFile> images,
+            SessionCaptureBatchCreateRequest request
+    ) {
+        return saveCaptures(getSession(sessionId), images, request);
+    }
+
+    private List<SessionCaptureDefectResponse> saveCaptures(
+            RtcSession session,
+            List<MultipartFile> images,
+            SessionCaptureBatchCreateRequest request
+    ) {
         validateCaptureCount(images, request);
         validateImages(images);
 
@@ -64,7 +81,7 @@ public class DetectionService {
 
             String imageUrl = storageService.upload(
                     image,
-                    "session-capture/" + sessionId
+                    "session-capture/" + session.getSessionId()
             );
             eventPublisher.publishEvent(
                     new CaptureImageUploadedEvent(imageUrl)
@@ -83,6 +100,34 @@ public class DetectionService {
         return sessionCaptureRepository.saveAllAndFlush(captures).stream()
                 .map(SessionCaptureDefectResponse::from)
                 .toList();
+    }
+
+    @Transactional
+    public SessionCaptureResponse createUserCapture(
+            Long userId,
+            Long sessionId,
+            MultipartFile image
+    ) {
+        RtcSession session = getSession(sessionId);
+        validateTenant(session, userId);
+        validateImage(image);
+
+        String imageUrl = storageService.upload(
+                image,
+                "session-capture/" + sessionId
+        );
+        eventPublisher.publishEvent(
+                new CaptureImageUploadedEvent(imageUrl)
+        );
+
+        SessionCapture capture = SessionCapture.builder()
+                .session(session)
+                .imageUrl(imageUrl)
+                .build();
+
+        return SessionCaptureResponse.from(
+                sessionCaptureRepository.saveAndFlush(capture)
+        );
     }
 
     public List<SessionCaptureResponse> getCaptures(
@@ -160,17 +205,21 @@ public class DetectionService {
         }
 
         for (MultipartFile image : images) {
-            if (image == null || image.isEmpty()) {
-                throw new CustomException(ErrorCode.EMPTY_FILE);
-            }
-            if (image.getSize() > MAX_IMAGE_FILE_SIZE) {
-                throw new CustomException(ErrorCode.IMAGE_SIZE_EXCEEDED);
-            }
-            if (!ALLOWED_IMAGE_CONTENT_TYPES.contains(
-                    image.getContentType()
-            )) {
-                throw new CustomException(ErrorCode.INVALID_IMAGE_TYPE);
-            }
+            validateImage(image);
+        }
+    }
+
+    private void validateImage(MultipartFile image) {
+        if (image == null || image.isEmpty()) {
+            throw new CustomException(ErrorCode.EMPTY_FILE);
+        }
+        if (image.getSize() > MAX_IMAGE_FILE_SIZE) {
+            throw new CustomException(ErrorCode.IMAGE_SIZE_EXCEEDED);
+        }
+        if (!ALLOWED_IMAGE_CONTENT_TYPES.contains(
+                image.getContentType()
+        )) {
+            throw new CustomException(ErrorCode.INVALID_IMAGE_TYPE);
         }
     }
 

@@ -173,4 +173,33 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
             Collection<LocalDateTime> scheduledTimes,
             MeetingStatus status
     );
+
+    /**
+     * 보관 기간이 지나 정리 대상이 되는 종료 회의의 ID를 조회한다.
+     *   완료(COMPLETED): 연결된 세션의 ended_at 이 기준 시각보다 이전
+     *   거절/취소(REJECTED, CANCELED): 상태 전환 시각(updatedAt)이 기준 시각보다 이전
+     * 이미 소프트 삭제된(deletedAt IS NOT NULL) 회의는 제외한다.
+     */
+    @Query("""
+            SELECT m.id
+            FROM Meeting m
+            LEFT JOIN RtcSession s ON s.meeting = m
+            WHERE m.deletedAt IS NULL
+              AND (
+                    (
+                          m.status = :completedStatus
+                      AND s.endedAt IS NOT NULL
+                      AND s.endedAt < :threshold
+                    )
+                 OR (
+                          m.status IN :terminalStatuses
+                      AND m.updatedAt < :threshold
+                    )
+              )
+            """)
+    List<Long> findCleanupTargetIds(
+            @Param("completedStatus") MeetingStatus completedStatus,
+            @Param("terminalStatuses") Collection<MeetingStatus> terminalStatuses,
+            @Param("threshold") LocalDateTime threshold
+    );
 }

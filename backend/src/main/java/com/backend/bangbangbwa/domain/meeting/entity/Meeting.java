@@ -121,6 +121,24 @@ public class Meeting {
         this.status = MeetingStatus.CANCELED;
     }
 
+    /**
+     * RTC 세션이 종료되면 회의를 완료 상태로 전환한다.
+     * 확정된 회의에서만 완료로 넘어가며, 이미 완료된 경우 중복 호출을 무시한다.
+     */
+    public void complete() {
+        if (this.status == MeetingStatus.CONFIRMED) {
+            this.status = MeetingStatus.COMPLETED;
+        }
+    }
+
+    /**
+     * 종료 후 보관 기간이 지난 회의를 목록에서 숨기기 위한 소프트 삭제.
+     * deletedAt 이 설정되면 모든 조회 쿼리(deletedAt IS NULL)에서 제외된다.
+     */
+    public void softDelete(LocalDateTime deletedAt) {
+        this.deletedAt = deletedAt;
+    }
+
     public boolean isParticipant(Long userId) {
         return (tenant != null && tenant.getId().equals(userId))
                 || agent.getId().equals(userId);
