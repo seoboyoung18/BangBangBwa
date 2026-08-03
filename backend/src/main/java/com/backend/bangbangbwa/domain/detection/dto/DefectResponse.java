@@ -17,6 +17,10 @@ public class DefectResponse {
     private DefectType type;
     private Double confidence;
     private String description;
+    private Double bboxXCenter;
+    private Double bboxYCenter;
+    private Double bboxWidth;
+    private Double bboxHeight;
     private DefectStatus status;
     private LocalDateTime createdAt;
 
@@ -26,6 +30,10 @@ public class DefectResponse {
                 defect.getType(),
                 defect.getConfidence(),
                 defect.getDescription(),
+                defect.getBboxXCenter(),
+                defect.getBboxYCenter(),
+                defect.getBboxWidth(),
+                defect.getBboxHeight(),
                 defect.getStatus(),
                 defect.getCreatedAt()
         );

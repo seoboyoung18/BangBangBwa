@@ -22,4 +22,20 @@ public class DefectCreateRequest {
 
     @Size(max = 1000, message = "하자 설명은 1000자 이하여야 합니다.")
     private String description;
+
+    @DecimalMin(value = "0.0")
+    @DecimalMax(value = "1.0")
+    private Double bboxXCenter;
+
+    @DecimalMin(value = "0.0")
+    @DecimalMax(value = "1.0")
+    private Double bboxYCenter;
+
+    @DecimalMin(value = "0.0")
+    @DecimalMax(value = "1.0")
+    private Double bboxWidth;
+
+    @DecimalMin(value = "0.0")
+    @DecimalMax(value = "1.0")
+    private Double bboxHeight;
 }
