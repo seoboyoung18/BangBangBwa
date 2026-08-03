@@ -19,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.ObjectMapper;
+import com.backend.bangbangbwa.security.AiServerTokenAuthenticationFilter;
 
 import java.util.List;
 import java.util.Set;
@@ -49,7 +51,7 @@ public class DetectionController {
     )
     public ResponseEntity<ApiResponse<List<SessionCaptureDefectResponse>>>
     createCaptures(
-            @AuthenticationPrincipal Jwt jwt,
+            Authentication authentication,
             @PathVariable Long sessionId,
             @RequestPart("images") List<MultipartFile> images,
             @Parameter(
@@ -72,13 +74,21 @@ public class DetectionController {
         SessionCaptureBatchCreateRequest request =
                 parseAndValidateMetadata(metadata);
 
-        List<SessionCaptureDefectResponse> response =
-                detectionService.createCaptures(
-                        extractUserId(jwt),
-                        sessionId,
-                        images,
-                        request
-                );
+        List<SessionCaptureDefectResponse> response;
+        if (hasAiServerAuthority(authentication)) {
+            response = detectionService.createAiCaptures(
+                    sessionId,
+                    images,
+                    request
+            );
+        } else {
+            response = detectionService.createCaptures(
+                    extractUserId(authentication),
+                    sessionId,
+                    images,
+                    request
+            );
+        }
 
         return ResponseEntity.status(HttpStatus.CREATED).body(
                 ApiResponse.created(
@@ -177,6 +187,23 @@ public class DetectionController {
         } catch (NumberFormatException exception) {
             throw new CustomException(ErrorCode.INVALID_ACCESS_TOKEN);
         }
+    }
+
+    private Long extractUserId(Authentication authentication) {
+        if (authentication == null
+                || !(authentication.getPrincipal() instanceof Jwt jwt)) {
+            throw new CustomException(ErrorCode.UNAUTHORIZED);
+        }
+        return extractUserId(jwt);
+    }
+
+    private boolean hasAiServerAuthority(Authentication authentication) {
+        return authentication != null
+                && authentication.getAuthorities().stream().anyMatch(
+                        authority -> AiServerTokenAuthenticationFilter
+                                .AI_SERVER_AUTHORITY
+                                .equals(authority.getAuthority())
+                );
     }
 
     private SessionCaptureBatchCreateRequest parseAndValidateMetadata(

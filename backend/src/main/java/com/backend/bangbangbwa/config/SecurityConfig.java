@@ -1,5 +1,7 @@
 package com.backend.bangbangbwa.config;
 
+import com.backend.bangbangbwa.security.AiAwareBearerTokenResolver;
+import com.backend.bangbangbwa.security.AiServerTokenAuthenticationFilter;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,6 +15,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.util.StringUtils;
 
 @Configuration
@@ -21,7 +24,9 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(
-            HttpSecurity http
+            HttpSecurity http,
+            AiServerTokenAuthenticationFilter aiServerTokenFilter,
+            AiAwareBearerTokenResolver bearerTokenResolver
     ) throws Exception {
 
         http
@@ -63,11 +68,18 @@ public class SecurityConfig {
                 )
 
                 .oauth2ResourceServer(resourceServer ->
-                        resourceServer.jwt(jwt ->
+                        resourceServer
+                                .bearerTokenResolver(bearerTokenResolver)
+                                .jwt(jwt ->
                                 jwt.jwtAuthenticationConverter(
                                         jwtAuthenticationConverter()
                                 )
                         )
+                )
+
+                .addFilterBefore(
+                        aiServerTokenFilter,
+                        BearerTokenAuthenticationFilter.class
                 );
 
         return http.build();
