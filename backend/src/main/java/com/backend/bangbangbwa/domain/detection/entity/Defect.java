@@ -58,6 +58,18 @@ public class Defect {
     @Column(name = "description", columnDefinition = "TEXT")
     private String description;
 
+    @Column(name = "bbox_x_center")
+    private Double bboxXCenter;
+
+    @Column(name = "bbox_y_center")
+    private Double bboxYCenter;
+
+    @Column(name = "bbox_width")
+    private Double bboxWidth;
+
+    @Column(name = "bbox_height")
+    private Double bboxHeight;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private DefectStatus status;
@@ -70,11 +82,19 @@ public class Defect {
             DefectType type,
             Double confidence,
             String description,
+            Double bboxXCenter,
+            Double bboxYCenter,
+            Double bboxWidth,
+            Double bboxHeight,
             DefectStatus status
     ) {
         this.type = type;
         this.confidence = confidence;
         this.description = description;
+        this.bboxXCenter = bboxXCenter;
+        this.bboxYCenter = bboxYCenter;
+        this.bboxWidth = bboxWidth;
+        this.bboxHeight = bboxHeight;
         this.status = status != null ? status : DefectStatus.DETECTED;
     }
 

@@ -57,12 +57,14 @@ public class DetectionController {
                             이미지 순서에 맞춘 JSON 문자열입니다.<br>
                             이미지 1장: `{"captures":[{}]}`<br>
                             이미지 2장: `{"captures":[{},{}]}`<br>
+                            bbox는 YOLO 형식의 0~1 정규화 좌표
+                            `(x 중심, y 중심, 너비, 높이)`입니다.<br>
                             탐지 결과 예시:
-                            `{"captures":[{"defects":[{"type":"MOLD","confidence":0.92,"description":"창틀 곰팡이 의심"}]}]}`
+                            `{"captures":[{"defects":[{"type":"MOLD","confidence":0.92,"description":"창틀 곰팡이 의심","bboxXCenter":0.5,"bboxYCenter":0.4,"bboxWidth":0.25,"bboxHeight":0.3}]}]}`
                             """,
                     schema = @Schema(
                             type = "string",
-                            example = "{\"captures\":[{}]}"
+                            example = "{\"captures\":[{\"defects\":[{\"type\":\"MOLD\",\"confidence\":0.92,\"description\":\"창틀 곰팡이 의심\",\"bboxXCenter\":0.5,\"bboxYCenter\":0.4,\"bboxWidth\":0.25,\"bboxHeight\":0.3}]}]}"
                     )
             )
             @RequestPart("metadata") String metadata
