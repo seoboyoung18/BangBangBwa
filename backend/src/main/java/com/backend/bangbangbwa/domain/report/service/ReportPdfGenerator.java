@@ -24,7 +24,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ReportPdfGenerator {
 
-    private static final String FONT_PATH = "fonts/NotoSansKR-Regular.ttf";
+    private static final String FONT_PATH = "fonts/NanumGothic-Regular.ttf";
     private static final String FONT_FAMILY = "ReportFont";
 
     private static final DateTimeFormatter DATE_TIME_FORMATTER =
