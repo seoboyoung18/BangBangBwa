@@ -12,8 +12,16 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
+import javax.imageio.ImageIO;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.time.format.DateTimeFormatter;
+import java.util.Base64;
 import java.util.List;
 
 /**
@@ -191,7 +199,11 @@ public class ReportPdfGenerator {
         int index = 1;
         for (CaptureResponse capture : captures) {
             body.append("<h3>캡쳐 #").append(index++).append("</h3>");
-            appendCaptureImage(body, capture.getImageUrl());
+            appendCaptureImage(
+                    body,
+                    capture.getImageUrl(),
+                    capture.getDefects()
+            );
             appendDefects(body, capture.getDefects());
         }
     }
@@ -200,14 +212,19 @@ public class ReportPdfGenerator {
      * 캡쳐 이미지를 private 스토리지에서 내려받아 base64 data URI로 임베딩합니다.
      * 불러오지 못하면 원본 URL 텍스트로 대체해 PDF 생성 자체는 계속 진행합니다.
      */
-    private void appendCaptureImage(StringBuilder body, String imageUrl) {
+    private void appendCaptureImage(
+            StringBuilder body,
+            String imageUrl,
+            List<DefectResponse> defects
+    ) {
         if (!hasText(imageUrl)) {
             body.append("<p class=\"empty\">이미지가 없습니다.</p>");
             return;
         }
 
         try {
-            String dataUri = storageService.download(imageUrl).toDataUri();
+            StorageService.BinaryContent image = storageService.download(imageUrl);
+            String dataUri = drawBoundingBoxes(image, defects);
             body.append("<img class=\"capture\" src=\"")
                     .append(dataUri)
                     .append("\"/>");
@@ -221,6 +238,101 @@ public class ReportPdfGenerator {
                     .append(escape(imageUrl))
                     .append("</div>");
         }
+    }
+
+    /**
+     * YOLO 정규화 좌표를 원본 이미지 픽셀 좌표로 변환해 하자 영역을 표시합니다.
+     * 유효한 bbox가 없으면 원본 이미지를 그대로 반환합니다.
+     */
+    private String drawBoundingBoxes(
+            StorageService.BinaryContent original,
+            List<DefectResponse> defects
+    ) throws Exception {
+        if (defects == null || defects.stream().noneMatch(this::hasBoundingBox)) {
+            return original.toDataUri();
+        }
+
+        BufferedImage source = ImageIO.read(
+                new ByteArrayInputStream(original.bytes())
+        );
+        if (source == null) {
+            log.warn("bbox를 그릴 수 없는 이미지 형식이어서 원본을 사용합니다.");
+            return original.toDataUri();
+        }
+
+        BufferedImage annotated = new BufferedImage(
+                source.getWidth(),
+                source.getHeight(),
+                BufferedImage.TYPE_INT_RGB
+        );
+        Graphics2D graphics = annotated.createGraphics();
+        try {
+            graphics.setColor(Color.WHITE);
+            graphics.fillRect(0, 0, annotated.getWidth(), annotated.getHeight());
+            graphics.setRenderingHint(
+                    RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON
+            );
+            graphics.drawImage(source, 0, 0, null);
+            graphics.setColor(Color.RED);
+            graphics.setStroke(new BasicStroke(
+                    Math.max(2.0f, annotated.getWidth() / 300.0f)
+            ));
+
+            for (DefectResponse defect : defects) {
+                if (hasBoundingBox(defect)) {
+                    drawBoundingBox(graphics, annotated, defect);
+                }
+            }
+        } finally {
+            graphics.dispose();
+        }
+
+        try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            if (!ImageIO.write(annotated, "png", output)) {
+                return original.toDataUri();
+            }
+            return "data:image/png;base64,"
+                    + Base64.getEncoder().encodeToString(output.toByteArray());
+        }
+    }
+
+    private void drawBoundingBox(
+            Graphics2D graphics,
+            BufferedImage image,
+            DefectResponse defect
+    ) {
+        double left = defect.getBboxXCenter() - defect.getBboxWidth() / 2.0;
+        double top = defect.getBboxYCenter() - defect.getBboxHeight() / 2.0;
+        double right = defect.getBboxXCenter() + defect.getBboxWidth() / 2.0;
+        double bottom = defect.getBboxYCenter() + defect.getBboxHeight() / 2.0;
+
+        int x1 = clamp((int) Math.round(left * image.getWidth()), 0, image.getWidth() - 1);
+        int y1 = clamp((int) Math.round(top * image.getHeight()), 0, image.getHeight() - 1);
+        int x2 = clamp((int) Math.round(right * image.getWidth()), x1 + 1, image.getWidth());
+        int y2 = clamp((int) Math.round(bottom * image.getHeight()), y1 + 1, image.getHeight());
+
+        graphics.drawRect(x1, y1, x2 - x1, y2 - y1);
+    }
+
+    private boolean hasBoundingBox(DefectResponse defect) {
+        return defect != null
+                && isNormalized(defect.getBboxXCenter())
+                && isNormalized(defect.getBboxYCenter())
+                && isPositiveNormalized(defect.getBboxWidth())
+                && isPositiveNormalized(defect.getBboxHeight());
+    }
+
+    private boolean isNormalized(Double value) {
+        return value != null && value >= 0.0 && value <= 1.0;
+    }
+
+    private boolean isPositiveNormalized(Double value) {
+        return value != null && value > 0.0 && value <= 1.0;
+    }
+
+    private int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(value, max));
     }
 
     private void appendDefects(

@@ -42,11 +42,11 @@ import java.util.Map;
 @Component
 public class AnthropicReportReviewGenerator implements ReportReviewGenerator {
 
-    private static final int MAX_IMAGES = 3;
-    private static final int MAX_IMAGE_DIMENSION = 1280;
-    private static final int MAX_COMPRESSED_IMAGE_BYTES = 768 * 1024;
-    private static final float INITIAL_JPEG_QUALITY = 0.82f;
-    private static final float MIN_JPEG_QUALITY = 0.42f;
+    private static final int MAX_IMAGES = 1;
+    private static final int MAX_IMAGE_DIMENSION = 960;
+    private static final int MAX_COMPRESSED_IMAGE_BYTES = 256 * 1024;
+    private static final float INITIAL_JPEG_QUALITY = 0.72f;
+    private static final float MIN_JPEG_QUALITY = 0.32f;
 
     private static final String SYSTEM_PROMPT = """
             너는 부동산 매물 방문 점검 리포트를 작성하는 전문가야.

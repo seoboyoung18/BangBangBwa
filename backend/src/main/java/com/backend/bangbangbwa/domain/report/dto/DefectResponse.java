@@ -14,5 +14,9 @@ public class DefectResponse {
     private String type;
     private Double confidence;
     private String description;
+    private Double bboxXCenter;
+    private Double bboxYCenter;
+    private Double bboxWidth;
+    private Double bboxHeight;
     private String status;
 }

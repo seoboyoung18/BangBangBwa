@@ -60,6 +60,10 @@ public class DetectionReportCaptureProvider implements ReportCaptureProvider {
                 .type(name(defect.getType()))
                 .confidence(defect.getConfidence())
                 .description(defect.getDescription())
+                .bboxXCenter(defect.getBboxXCenter())
+                .bboxYCenter(defect.getBboxYCenter())
+                .bboxWidth(defect.getBboxWidth())
+                .bboxHeight(defect.getBboxHeight())
                 .status(name(defect.getStatus()))
                 .build();
     }
