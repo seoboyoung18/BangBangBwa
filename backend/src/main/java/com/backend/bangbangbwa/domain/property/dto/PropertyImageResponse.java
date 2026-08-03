@@ -20,4 +20,12 @@ public class PropertyImageResponse {
                 image.getSequence()
         );
     }
+
+    public static PropertyImageResponse of(PropertyImage image, String imageUrl) {
+        return new PropertyImageResponse(
+                image.getId(),
+                imageUrl,
+                image.getSequence()
+        );
+    }
 }

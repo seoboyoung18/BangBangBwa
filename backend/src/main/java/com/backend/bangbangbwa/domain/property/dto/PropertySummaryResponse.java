@@ -30,7 +30,18 @@ public class PropertySummaryResponse {
     private String status;
     private Boolean saved;
 
+    /** 대표 이미지(첫 번째 이미지) URL. 이미지가 없으면 null */
+    private String thumbnailUrl;
+
     public static PropertySummaryResponse from(Property property, boolean saved) {
+        return from(property, saved, null);
+    }
+
+    public static PropertySummaryResponse from(
+            Property property,
+            boolean saved,
+            String thumbnailUrl
+    ) {
         return new PropertySummaryResponse(
                 property.getId(),
                 property.getTitle(),
@@ -46,7 +57,8 @@ public class PropertySummaryResponse {
                 property.getTotalFloor(),
                 property.getRooms(),
                 property.getStatus().getValue(),
-                saved
+                saved,
+                thumbnailUrl
         );
     }
 }
