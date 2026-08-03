@@ -88,6 +88,35 @@ public class DetectionController {
         );
     }
 
+    @PostMapping(
+            value = "/user",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
+    @Operation(
+            summary = "사용자 캡처 저장",
+            description = "세입자가 캡처한 이미지를 하자 탐지 없이 S3에 저장합니다."
+    )
+    public ResponseEntity<ApiResponse<SessionCaptureResponse>>
+    createUserCapture(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long sessionId,
+            @RequestPart("image") MultipartFile image
+    ) {
+        SessionCaptureResponse response =
+                detectionService.createUserCapture(
+                        extractUserId(jwt),
+                        sessionId,
+                        image
+                );
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+                ApiResponse.created(
+                        "사용자 캡처를 저장했습니다.",
+                        response
+                )
+        );
+    }
+
     @GetMapping
     @Operation(
             summary = "세션 캡처 목록 조회",
