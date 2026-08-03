@@ -58,7 +58,7 @@ public class PropertyService {
     private static final int MAX_IMAGES_PER_PROPERTY = 10;
     private static final long MAX_IMAGE_FILE_SIZE = 5L * 1024 * 1024;
     private static final Set<String> ALLOWED_IMAGE_CONTENT_TYPES =
-            Set.of("image/jpeg", "image/png", "image/webp");
+            Set.of("image/jpeg", "image/jpg", "image/png", "image/webp");
 
     @Transactional
     public PropertyDetailResponse createProperty(
