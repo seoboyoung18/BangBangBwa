@@ -26,7 +26,7 @@ cloud:
 
 jwt:
   secret: ${JWT_SECRET}
-  access-token-expiration: 3600000
+  access-token-expiration: 333600000
 
 server:
   port: 8080
@@ -48,7 +48,7 @@ app:
     signaling-token-expiration: 300000
 
 gms:
-  api-key: ${GMS_KEY:}
+  api-key: ${GMS_KEY}
   base-url: https://gms.ssafy.io/gmsapi/api.anthropic.com
   model: claude-sonnet-4-6
   max-tokens: 1024
