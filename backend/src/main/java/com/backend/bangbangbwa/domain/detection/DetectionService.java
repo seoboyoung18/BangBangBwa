@@ -85,6 +85,34 @@ public class DetectionService {
                 .toList();
     }
 
+    @Transactional
+    public SessionCaptureResponse createUserCapture(
+            Long userId,
+            Long sessionId,
+            MultipartFile image
+    ) {
+        RtcSession session = getSession(sessionId);
+        validateTenant(session, userId);
+        validateImage(image);
+
+        String imageUrl = storageService.upload(
+                image,
+                "session-capture/" + sessionId
+        );
+        eventPublisher.publishEvent(
+                new CaptureImageUploadedEvent(imageUrl)
+        );
+
+        SessionCapture capture = SessionCapture.builder()
+                .session(session)
+                .imageUrl(imageUrl)
+                .build();
+
+        return SessionCaptureResponse.from(
+                sessionCaptureRepository.saveAndFlush(capture)
+        );
+    }
+
     public List<SessionCaptureResponse> getCaptures(
             Long userId,
             Long sessionId
@@ -160,17 +188,21 @@ public class DetectionService {
         }
 
         for (MultipartFile image : images) {
-            if (image == null || image.isEmpty()) {
-                throw new CustomException(ErrorCode.EMPTY_FILE);
-            }
-            if (image.getSize() > MAX_IMAGE_FILE_SIZE) {
-                throw new CustomException(ErrorCode.IMAGE_SIZE_EXCEEDED);
-            }
-            if (!ALLOWED_IMAGE_CONTENT_TYPES.contains(
-                    image.getContentType()
-            )) {
-                throw new CustomException(ErrorCode.INVALID_IMAGE_TYPE);
-            }
+            validateImage(image);
+        }
+    }
+
+    private void validateImage(MultipartFile image) {
+        if (image == null || image.isEmpty()) {
+            throw new CustomException(ErrorCode.EMPTY_FILE);
+        }
+        if (image.getSize() > MAX_IMAGE_FILE_SIZE) {
+            throw new CustomException(ErrorCode.IMAGE_SIZE_EXCEEDED);
+        }
+        if (!ALLOWED_IMAGE_CONTENT_TYPES.contains(
+                image.getContentType()
+        )) {
+            throw new CustomException(ErrorCode.INVALID_IMAGE_TYPE);
         }
     }
 
