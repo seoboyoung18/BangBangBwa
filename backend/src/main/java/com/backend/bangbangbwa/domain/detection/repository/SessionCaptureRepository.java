@@ -12,6 +12,8 @@ public interface SessionCaptureRepository
             Long sessionId
     );
 
+    List<SessionCapture> findBySession_SessionId(Long sessionId);
+
     boolean existsByIdAndSession_SessionId(
             Long captureId,
             Long sessionId

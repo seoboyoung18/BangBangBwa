@@ -63,6 +63,11 @@ public class SessionExpirationService {
                         )
                 );
 
+        /*
+         * 만료로 종료된 세션의 회의도 완료 상태로 전환합니다.
+         */
+        endedSession.getMeeting().complete();
+
         eventPublisher.publishEvent(
                 new RtcSessionClosedEvent(
                         endedSession.getRoomToken()
