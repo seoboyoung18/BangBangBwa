@@ -359,7 +359,7 @@ public class MeetingService {
                     ErrorCode.MEETING_ALREADY_CANCELED
             );
 
-            case REJECTED, OPEN -> throw new CustomException(
+            case COMPLETED, REJECTED, OPEN -> throw new CustomException(
                     ErrorCode.INVALID_MEETING_STATUS
             );
         }
