@@ -50,6 +50,23 @@ public class DetectionService {
     ) {
         RtcSession session = getSession(sessionId);
         validateTenant(session, userId);
+        return saveCaptures(session, images, request);
+    }
+
+    @Transactional
+    public List<SessionCaptureDefectResponse> createAiCaptures(
+            Long sessionId,
+            List<MultipartFile> images,
+            SessionCaptureBatchCreateRequest request
+    ) {
+        return saveCaptures(getSession(sessionId), images, request);
+    }
+
+    private List<SessionCaptureDefectResponse> saveCaptures(
+            RtcSession session,
+            List<MultipartFile> images,
+            SessionCaptureBatchCreateRequest request
+    ) {
         validateCaptureCount(images, request);
         validateImages(images);
 
@@ -64,7 +81,7 @@ public class DetectionService {
 
             String imageUrl = storageService.upload(
                     image,
-                    "session-capture/" + sessionId
+                    "session-capture/" + session.getSessionId()
             );
             eventPublisher.publishEvent(
                     new CaptureImageUploadedEvent(imageUrl)
