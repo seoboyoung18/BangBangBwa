@@ -43,6 +43,7 @@ public class DetectionService {
     private final DefectRepository defectRepository;
     private final StorageService storageService;
     private final ApplicationEventPublisher eventPublisher;
+    private final DefectImageAnnotator defectImageAnnotator;
 
     @Transactional
     public List<SessionCaptureDefectResponse> createCaptures(
@@ -198,7 +199,7 @@ public class DetectionService {
                 )
                 .stream()
                 .filter(capture -> !capture.getDefects().isEmpty())
-                .map(this::toDefectResponse)
+                .map(this::toAnnotatedDefectResponse)
                 .toList();
     }
 
@@ -335,6 +336,36 @@ public class DetectionService {
                 capture,
                 createPresignedImageUrl(capture)
         );
+    }
+
+    private SessionCaptureDefectResponse toAnnotatedDefectResponse(
+            SessionCapture capture
+    ) {
+        return SessionCaptureDefectResponse.from(
+                capture,
+                createAnnotatedImageDataUri(capture)
+        );
+    }
+
+    /**
+     * 하자 검출 캡처의 원본 이미지를 내려받아 bbox를 그린 뒤 data URI로 반환합니다.
+     * 리뷰 화면에서 오검출을 눈으로 확인하기 위한 용도이며, 원본 이미지는 그대로
+     * 보존됩니다(리포트/PDF/AI 리뷰는 계속 원본을 사용). 디코딩·그리기에 실패하면
+     * 원본 presigned URL로 폴백합니다.
+     */
+    private String createAnnotatedImageDataUri(SessionCapture capture) {
+        try {
+            StorageService.BinaryContent original =
+                    storageService.download(capture.getImageUrl());
+            byte[] annotated = defectImageAnnotator.annotate(
+                    original.bytes(),
+                    capture.getDefects()
+            );
+            return new StorageService.BinaryContent(annotated, "image/jpeg")
+                    .toDataUri();
+        } catch (Exception exception) {
+            return createPresignedImageUrl(capture);
+        }
     }
 
     private String createPresignedImageUrl(SessionCapture capture) {
