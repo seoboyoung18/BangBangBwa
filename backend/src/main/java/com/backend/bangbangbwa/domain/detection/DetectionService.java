@@ -10,11 +10,9 @@ import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureResponse;
 import com.backend.bangbangbwa.domain.detection.dto.DefectCreateRequest;
 import com.backend.bangbangbwa.domain.detection.dto.DefectResponse;
 import com.backend.bangbangbwa.domain.detection.entity.Defect;
-import com.backend.bangbangbwa.domain.detection.entity.AiCaptureRequest;
 import com.backend.bangbangbwa.domain.detection.entity.SessionCapture;
 import com.backend.bangbangbwa.domain.detection.event.CaptureImageUploadedEvent;
 import com.backend.bangbangbwa.domain.detection.repository.DefectRepository;
-import com.backend.bangbangbwa.domain.detection.repository.AiCaptureRequestRepository;
 import com.backend.bangbangbwa.domain.detection.repository.SessionCaptureRepository;
 import com.backend.bangbangbwa.domain.property.storage.StorageService;
 import com.backend.bangbangbwa.domain.session.entity.RtcSession;
@@ -24,7 +22,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,14 +34,13 @@ public class DetectionService {
 
     private static final long MAX_IMAGE_FILE_SIZE = 5L * 1024 * 1024;
     private static final Set<String> ALLOWED_IMAGE_CONTENT_TYPES =
-            Set.of("image/jpeg", "image/png", "image/webp");
+            Set.of("image/jpeg", "image/jpg", "image/png", "image/webp");
 
     private final SessionRepository sessionRepository;
     private final SessionCaptureRepository sessionCaptureRepository;
     private final DefectRepository defectRepository;
     private final StorageService storageService;
     private final ApplicationEventPublisher eventPublisher;
-    private final AiCaptureRequestRepository aiCaptureRequestRepository;
 
     @Transactional
     public List<SessionCaptureDefectResponse> createCaptures(
@@ -61,36 +57,20 @@ public class DetectionService {
     @Transactional
     public AiCaptureSaveResult createAiCaptures(
             Long sessionId,
-            String idempotencyKey,
             List<MultipartFile> images,
             SessionCaptureBatchCreateRequest request
     ) {
-        validateIdempotencyKey(idempotencyKey);
-
         RtcSession session = sessionRepository
                 .findWithMeetingByIdForUpdate(sessionId)
                 .orElseThrow(() ->
                         new CustomException(ErrorCode.SESSION_NOT_FOUND)
                 );
 
-        AiCaptureRequest existing = aiCaptureRequestRepository
-                .findById(idempotencyKey)
-                .orElse(null);
-        if (existing != null) {
-            if (!existing.getSession().getSessionId().equals(sessionId)) {
-                throw new CustomException(ErrorCode.INVALID_REQUEST);
-            }
-            return AiCaptureSaveResult.alreadyProcessed();
-        }
-
         validateCaptureCount(images, request);
         validateAiImages(images);
         List<SessionCaptureDefectResponse> captures =
                 saveValidatedCaptures(session, images, request);
 
-        aiCaptureRequestRepository.saveAndFlush(
-                AiCaptureRequest.completed(idempotencyKey, session)
-        );
         return AiCaptureSaveResult.created(captures);
     }
 
@@ -253,13 +233,6 @@ public class DetectionService {
     private void validateAiImages(List<MultipartFile> images) {
         for (MultipartFile image : images) {
             validateImage(image);
-        }
-    }
-
-    private void validateIdempotencyKey(String idempotencyKey) {
-        if (!StringUtils.hasText(idempotencyKey)
-                || idempotencyKey.length() > 200) {
-            throw new CustomException(ErrorCode.INVALID_REQUEST);
         }
     }
 

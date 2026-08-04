@@ -27,7 +27,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.ObjectMapper;
@@ -55,10 +54,6 @@ public class DetectionController {
     createCaptures(
             Authentication authentication,
             @PathVariable Long sessionId,
-            @RequestHeader(
-                    value = "Idempotency-Key",
-                    required = false
-            ) String idempotencyKey,
             @RequestPart(value = "images", required = false)
             List<MultipartFile> images,
             @Parameter(
@@ -86,7 +81,6 @@ public class DetectionController {
         if (hasAiServerAuthority(authentication)) {
             AiCaptureSaveResult result = detectionService.createAiCaptures(
                     sessionId,
-                    idempotencyKey,
                     normalizedImages,
                     request
             );
