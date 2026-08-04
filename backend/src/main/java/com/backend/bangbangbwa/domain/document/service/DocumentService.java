@@ -2,7 +2,6 @@ package com.backend.bangbangbwa.domain.document.service;
 
 import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
-import com.backend.bangbangbwa.domain.document.dto.DocumentDownloadResponse;
 import com.backend.bangbangbwa.domain.document.dto.DocumentResponse;
 import com.backend.bangbangbwa.domain.document.dto.DocumentSummaryResponse;
 import com.backend.bangbangbwa.domain.document.entity.Document;
@@ -12,7 +11,6 @@ import com.backend.bangbangbwa.domain.document.event.DocumentUploadedEvent;
 import com.backend.bangbangbwa.domain.document.repository.DocumentAnalysisRepository;
 import com.backend.bangbangbwa.domain.document.repository.DocumentRepository;
 import com.backend.bangbangbwa.domain.document.storage.PropertyDocumentStorage;
-import com.backend.bangbangbwa.domain.document.storage.PropertyDocumentStorage.PresignedFileUrl;
 import com.backend.bangbangbwa.domain.document.storage.PropertyDocumentStorage.StoredFile;
 import com.backend.bangbangbwa.domain.property.entity.Property;
 import com.backend.bangbangbwa.domain.property.repository.PropertyRepository;
@@ -24,7 +22,6 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -35,13 +32,13 @@ import java.util.stream.Collectors;
 public class DocumentService {
 
     private static final long MAX_DOCUMENT_SIZE = 5L * 1024 * 1024;
-    private static final Duration DOWNLOAD_URL_DURATION = Duration.ofMinutes(10);
     private static final String PDF_CONTENT_TYPE = "application/pdf";
 
     private final DocumentRepository documentRepository;
     private final DocumentAnalysisRepository documentAnalysisRepository;
     private final PropertyRepository propertyRepository;
     private final PropertyDocumentStorage documentStorage;
+    private final DocumentPdfGenerator documentPdfGenerator;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
@@ -139,17 +136,32 @@ public class DocumentService {
                 .toList();
     }
 
-    public DocumentDownloadResponse download(Long propertyId, Long documentId) {
+    public DocumentPdfContent download(Long propertyId, Long documentId) {
         Document document = getDocument(documentId, propertyId);
         if (!document.isCompleted()) {
             throw new CustomException(ErrorCode.DOCUMENT_NOT_READY);
         }
 
-        PresignedFileUrl presigned = documentStorage.createPresignedGetUrl(
-                document.getFileKey(),
-                DOWNLOAD_URL_DURATION
+        DocumentAnalysis analysis = documentAnalysisRepository
+                .findByDocumentId(documentId)
+                .orElseThrow(() ->
+                        new CustomException(ErrorCode.DOCUMENT_NOT_READY)
+                );
+
+        byte[] pdf = documentPdfGenerator.generate(
+                document.getId(),
+                document.getDocumentType().getValue(),
+                analysis.getRiskLevel().getValue(),
+                analysis.getSummary(),
+                analysis.getResultJson()
         );
-        return DocumentDownloadResponse.from(presigned);
+
+        String fileName = "서류분석_" + document.getDocumentType().getValue()
+                + "_" + document.getId() + ".pdf";
+        return new DocumentPdfContent(fileName, pdf);
+    }
+
+    public record DocumentPdfContent(String fileName, byte[] content) {
     }
 
     private void publishAnalysis(
