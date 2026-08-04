@@ -136,6 +136,21 @@ public class ReportController {
                 .body(pdf.content());
     }
 
+    @DeleteMapping("/reports/{reportId}/delete")
+    @Operation(
+            summary = "리포트 삭제",
+            description = "미팅의 임차인만 리포트를 삭제할 수 있습니다."
+    )
+    public ResponseEntity<ApiResponse<Void>> deleteReport(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long reportId
+    ) {
+        reportService.deleteReport(reportId, extractUserId(jwt));
+
+        return ResponseEntity.ok()
+                .body(ApiResponse.success("리포트가 삭제되었습니다."));
+    }
+
     private Long extractUserId(Jwt jwt) {
         if (jwt == null) {
             throw new CustomException(ErrorCode.UNAUTHORIZED);

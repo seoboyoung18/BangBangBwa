@@ -156,6 +156,18 @@ public class ReportService {
         );
     }
 
+    @Transactional
+    public void deleteReport(
+            Long reportId,
+            Long currentUserId
+    ) {
+        Report report = getReport(reportId);
+
+        validateTenant(report.getMeeting(), currentUserId);
+
+        reportRepository.delete(report);
+    }
+
     /**
      * 다운로드 파일명을 {@code {매물명}_점검리포트_{yyyyMMdd}.pdf} 형식으로 만든다.
      * 매물명이 없으면 리포트 번호로 대체하고, 파일명에 부적합한 문자는 밑줄로 치환한다.
@@ -217,6 +229,12 @@ public class ReportService {
 
     private void validateParticipant(Meeting meeting, Long currentUserId) {
         if (!meeting.isParticipant(currentUserId)) {
+            throw new CustomException(ErrorCode.REPORT_ACCESS_DENIED);
+        }
+    }
+
+    private void validateTenant(Meeting meeting, Long currentUserId) {
+        if (!meeting.isTenant(currentUserId)) {
             throw new CustomException(ErrorCode.REPORT_ACCESS_DENIED);
         }
     }
