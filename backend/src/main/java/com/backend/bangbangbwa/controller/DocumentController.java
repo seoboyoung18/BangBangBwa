@@ -3,13 +3,14 @@ package com.backend.bangbangbwa.controller;
 import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.common.response.ApiResponse;
-import com.backend.bangbangbwa.domain.document.dto.DocumentDownloadResponse;
 import com.backend.bangbangbwa.domain.document.dto.DocumentResponse;
 import com.backend.bangbangbwa.domain.document.dto.DocumentSummaryResponse;
 import com.backend.bangbangbwa.domain.document.service.DocumentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -17,6 +18,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 @RestController
@@ -117,24 +119,26 @@ public class DocumentController {
     }
 
     @GetMapping("/{propertyId:\\d+}/documents/{documentId:\\d+}/download")
-    @Operation(summary = "매물 서류 PDF 다운로드", description = "검증 완료된 서류의 다운로드 URL(presigned)을 발급합니다")
-    public ResponseEntity<ApiResponse<DocumentDownloadResponse>>
-    downloadDocument(
+    @Operation(summary = "매물 서류 분석 PDF 다운로드", description = "검증 완료된 서류의 AI 분석 결과를 PDF로 다운로드합니다")
+    public ResponseEntity<byte[]> downloadDocument(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable Long propertyId,
             @PathVariable Long documentId
     ) {
         extractUserId(jwt);
 
-        DocumentDownloadResponse response =
+        DocumentService.DocumentPdfContent pdf =
                 documentService.download(propertyId, documentId);
 
-        return ResponseEntity.ok(
-                ApiResponse.success(
-                        "다운로드 URL이 발급되었습니다.",
-                        response
-                )
-        );
+        ContentDisposition contentDisposition = ContentDisposition
+                .attachment()
+                .filename(pdf.fileName(), StandardCharsets.UTF_8)
+                .build();
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition.toString())
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(pdf.content());
     }
 
     private Long extractUserId(Jwt jwt) {
