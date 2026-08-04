@@ -68,6 +68,7 @@ public enum ErrorCode {
     SESSION_ACCESS_DENIED(403, "해당 RTC 세션에 접근할 권한이 없습니다."),
     SESSION_ALREADY_ENDED(409, "이미 종료된 RTC 세션입니다."),
     SESSION_EXPIRED(409, "세션이 만료되었습니다."),
+    AI_SESSION_COMPLETION_FAILED(502, "AI 서버의 세션 완료 요청에 실패했습니다."),
 
     // Agent Verification
     INVALID_BROKER_LICENSE_FORMAT(400, "중개업자 등록번호 형식이 올바르지 않습니다."),
