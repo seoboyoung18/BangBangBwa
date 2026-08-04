@@ -28,4 +28,20 @@ public interface SessionCaptureRepository
     List<SessionCapture> findBySession_Meeting_IdOrderByCapturedAtAsc(
             Long meetingId
     );
+
+    /**
+     * 세션의 캡처를 하자와 함께 캡처 시각 내림차순으로 조회합니다.
+     * 하자가 검출된 캡처만 추려낼 때 defect N+1을 피하기 위해
+     * {@link EntityGraph}로 함께 로딩합니다.
+     */
+    @EntityGraph(attributePaths = "defects")
+    List<SessionCapture>
+    findWithDefectsBySession_SessionIdOrderByCapturedAtDesc(
+            Long sessionId
+    );
+
+    List<SessionCapture> findByIdInAndSession_SessionId(
+            List<Long> captureIds,
+            Long sessionId
+    );
 }

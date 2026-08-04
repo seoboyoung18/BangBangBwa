@@ -5,6 +5,7 @@ import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.common.response.ApiResponse;
 import com.backend.bangbangbwa.domain.detection.DetectionService;
 import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureBatchCreateRequest;
+import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureDeleteRequest;
 import com.backend.bangbangbwa.domain.detection.dto.AiCaptureSaveResult;
 import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureDefectResponse;
 import com.backend.bangbangbwa.domain.detection.dto.SessionCaptureResponse;
@@ -14,6 +15,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Valid;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -22,9 +24,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
@@ -168,6 +172,31 @@ public class DetectionController {
         );
     }
 
+    @GetMapping("/defects")
+    @Operation(
+            summary = "하자 검출 캡처 목록 조회",
+            description = "AI 모델이 하자를 검출한 캡처 이미지만 추려서 조회합니다. "
+                    + "오검출 확인 및 삭제 대상 선별에 사용합니다."
+    )
+    public ResponseEntity<ApiResponse<List<SessionCaptureDefectResponse>>>
+    getDefectCaptures(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long sessionId
+    ) {
+        List<SessionCaptureDefectResponse> response =
+                detectionService.getDefectCaptures(
+                        extractUserId(jwt),
+                        sessionId
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "하자가 검출된 캡처 목록을 조회했습니다.",
+                        response
+                )
+        );
+    }
+
     @GetMapping("/{captureId}/defects")
     @Operation(
             summary = "캡처 하자 목록 조회",
@@ -191,6 +220,31 @@ public class DetectionController {
                         "캡처 하자 목록을 조회했습니다.",
                         response
                 )
+        );
+    }
+
+    @DeleteMapping
+    @Operation(
+            summary = "세션 캡처 일괄 삭제",
+            description = "오검출 등으로 불필요한 캡처 이미지를 선택해 한 번에 삭제합니다. "
+                    + "요청 본문의 captureIds 배열에 하나 또는 여러 개의 캡처 ID를 담아 보냅니다. "
+                    + "요청한 캡처가 하나라도 해당 세션에 없으면 삭제하지 않고 실패합니다. "
+                    + "저장된 이미지와 연관된 하자 정보가 함께 제거됩니다."
+    )
+    public ResponseEntity<ApiResponse<Void>>
+    deleteCaptures(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long sessionId,
+            @Valid @RequestBody SessionCaptureDeleteRequest request
+    ) {
+        detectionService.deleteCaptures(
+                extractUserId(jwt),
+                sessionId,
+                request.getCaptureIds()
+        );
+
+        return ResponseEntity.ok(
+                ApiResponse.success("선택한 세션 캡처를 삭제했습니다.")
         );
     }
 

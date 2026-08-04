@@ -181,6 +181,59 @@ public class DetectionService {
                 .toList();
     }
 
+    /**
+     * 세션 캡처 중 AI 모델이 하자를 검출한 이미지만 추려서 반환합니다.
+     * 오검출 확인 및 삭제 대상 선별 화면에서 사용합니다.
+     */
+    public List<SessionCaptureDefectResponse> getDefectCaptures(
+            Long userId,
+            Long sessionId
+    ) {
+        RtcSession session = getSession(sessionId);
+        validateTenant(session, userId);
+
+        return sessionCaptureRepository
+                .findWithDefectsBySession_SessionIdOrderByCapturedAtDesc(
+                        sessionId
+                )
+                .stream()
+                .filter(capture -> !capture.getDefects().isEmpty())
+                .map(this::toDefectResponse)
+                .toList();
+    }
+
+    /**
+     * 오검출 등으로 불필요한 캡처 이미지를 한 번에 삭제합니다.
+     * 세입자 본인만 삭제할 수 있으며, 요청한 캡처가 하나라도 해당 세션에 속하지
+     * 않으면 아무것도 지우지 않고 실패합니다(부분 삭제 방지). 삭제 시 S3 원본
+     * 이미지와 연관된 하자(defect)가 함께 제거됩니다(연관 관계의 cascade + orphanRemoval).
+     */
+    @Transactional
+    public void deleteCaptures(
+            Long userId,
+            Long sessionId,
+            List<Long> captureIds
+    ) {
+        RtcSession session = getSession(sessionId);
+        validateTenant(session, userId);
+
+        List<Long> distinctIds = captureIds.stream()
+                .distinct()
+                .toList();
+
+        List<SessionCapture> captures = sessionCaptureRepository
+                .findByIdInAndSession_SessionId(distinctIds, sessionId);
+
+        if (captures.size() != distinctIds.size()) {
+            throw new CustomException(ErrorCode.CAPTURE_NOT_FOUND);
+        }
+
+        captures.forEach(capture ->
+                storageService.delete(capture.getImageUrl())
+        );
+        sessionCaptureRepository.deleteAll(captures);
+    }
+
     private RtcSession getSession(Long sessionId) {
         return sessionRepository
                 .findWithMeetingById(sessionId)
