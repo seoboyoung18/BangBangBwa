@@ -45,7 +45,7 @@ oauth:
     redirect-uri: ${GOOGLE_REDIRECT_URI}
 app:
   ai-server:
-    base-url: ${AI_SERVER_BASE_URL:https://xwn46julgtjwjn-8000.proxy.runpod.net}
+    base-url: ${AI_SERVER_BASE_URL}
     token: ${AI_SERVER_TOKEN}
   rtc:
     join-base-url: ${RTC_JOIN_BASE_URL}
