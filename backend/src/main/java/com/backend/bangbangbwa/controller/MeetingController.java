@@ -105,7 +105,7 @@ public class MeetingController {
             @PathVariable Long propertyId,
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
+            @RequestParam(defaultValue = "5") @Min(1) @Max(100) int size,
             @RequestParam(defaultValue = "ASC") Sort.Direction direction
     ) {
         Page<MeetingResponse> response =
@@ -130,7 +130,7 @@ public class MeetingController {
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable Long propertyId,
             @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
+            @RequestParam(defaultValue = "5") @Min(1) @Max(100) int size,
             @RequestParam(defaultValue = "ASC") Sort.Direction direction
     ) {
         Page<MeetingResponse> response =
