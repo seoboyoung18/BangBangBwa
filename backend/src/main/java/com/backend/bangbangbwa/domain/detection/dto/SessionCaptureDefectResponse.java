@@ -19,7 +19,8 @@ public class SessionCaptureDefectResponse {
     private List<DefectResponse> defects;
 
     public static SessionCaptureDefectResponse from(
-            SessionCapture capture
+            SessionCapture capture,
+            String imageUrl
     ) {
         List<DefectResponse> defects = capture.getDefects().stream()
                 .map(DefectResponse::from)
@@ -28,7 +29,7 @@ public class SessionCaptureDefectResponse {
         return new SessionCaptureDefectResponse(
                 capture.getId(),
                 capture.getSession().getSessionId(),
-                capture.getImageUrl(),
+                imageUrl,
                 capture.getCapturedAt(),
                 defects
         );

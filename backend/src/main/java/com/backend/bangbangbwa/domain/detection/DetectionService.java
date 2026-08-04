@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -33,6 +34,7 @@ import java.util.Set;
 public class DetectionService {
 
     private static final long MAX_IMAGE_FILE_SIZE = 5L * 1024 * 1024;
+    private static final Duration IMAGE_URL_DURATION = Duration.ofMinutes(60);
     private static final Set<String> ALLOWED_IMAGE_CONTENT_TYPES =
             Set.of("image/jpeg", "image/jpg", "image/png", "image/webp");
 
@@ -119,7 +121,7 @@ public class DetectionService {
         }
 
         return sessionCaptureRepository.saveAllAndFlush(captures).stream()
-                .map(SessionCaptureDefectResponse::from)
+                .map(this::toDefectResponse)
                 .toList();
     }
 
@@ -146,9 +148,7 @@ public class DetectionService {
                 .imageUrl(imageUrl)
                 .build();
 
-        return SessionCaptureResponse.from(
-                sessionCaptureRepository.saveAndFlush(capture)
-        );
+        return toResponse(sessionCaptureRepository.saveAndFlush(capture));
     }
 
     public List<SessionCaptureResponse> getCaptures(
@@ -161,7 +161,7 @@ public class DetectionService {
         return sessionCaptureRepository
                 .findBySession_SessionIdOrderByCapturedAtDesc(sessionId)
                 .stream()
-                .map(SessionCaptureResponse::from)
+                .map(this::toResponse)
                 .toList();
     }
 
@@ -266,5 +266,28 @@ public class DetectionService {
                     .build();
             capture.addDefect(defect);
         }
+    }
+
+    private SessionCaptureResponse toResponse(SessionCapture capture) {
+        return SessionCaptureResponse.from(
+                capture,
+                createPresignedImageUrl(capture)
+        );
+    }
+
+    private SessionCaptureDefectResponse toDefectResponse(
+            SessionCapture capture
+    ) {
+        return SessionCaptureDefectResponse.from(
+                capture,
+                createPresignedImageUrl(capture)
+        );
+    }
+
+    private String createPresignedImageUrl(SessionCapture capture) {
+        return storageService.createPresignedGetUrl(
+                capture.getImageUrl(),
+                IMAGE_URL_DURATION
+        );
     }
 }

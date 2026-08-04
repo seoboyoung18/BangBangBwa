@@ -16,11 +16,12 @@ public class SessionCaptureResponse {
     private LocalDateTime capturedAt;
 
     public static SessionCaptureResponse from(
-            SessionCapture capture
+            SessionCapture capture,
+            String imageUrl
     ) {
         return new SessionCaptureResponse(
                 capture.getId(),
-                capture.getImageUrl(),
+                imageUrl,
                 capture.getCapturedAt()
         );
     }
