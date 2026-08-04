@@ -43,6 +43,7 @@ public class PropertyDetailResponse {
     private String status;
     private Boolean saved;
     private LocalDateTime createdAt;
+    private PropertyAgentResponse agent;
     private List<PropertyImageResponse> images;
     private PropertyEnvironmentResponse environment;
 
@@ -76,6 +77,7 @@ public class PropertyDetailResponse {
                 property.getStatus().getValue(),
                 saved,
                 property.getCreatedAt(),
+                PropertyAgentResponse.from(property.getRegistrant()),
                 images,
                 environment
         );
