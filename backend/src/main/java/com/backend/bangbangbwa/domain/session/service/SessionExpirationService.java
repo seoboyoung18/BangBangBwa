@@ -2,7 +2,6 @@ package com.backend.bangbangbwa.domain.session.service;
 
 import com.backend.bangbangbwa.common.exception.CustomException;
 import com.backend.bangbangbwa.common.exception.ErrorCode;
-import com.backend.bangbangbwa.domain.session.client.InspectionSessionClient;
 import com.backend.bangbangbwa.domain.session.entity.RtcSession;
 import com.backend.bangbangbwa.domain.session.event.RtcSessionClosedEvent;
 import com.backend.bangbangbwa.domain.session.repository.SessionRepository;
@@ -20,7 +19,6 @@ public class SessionExpirationService {
 
     private final SessionRepository sessionRepository;
     private final ApplicationEventPublisher eventPublisher;
-    private final InspectionSessionClient inspectionSessionClient;
 
     /**
      * 호출한 쪽에서 이후 예외를 던지더라도 만료 처리가 롤백되지 않도록
@@ -32,8 +30,6 @@ public class SessionExpirationService {
             LocalDateTime expectedUpdatedAt
     ) {
         LocalDateTime now = LocalDateTime.now();
-
-        inspectionSessionClient.complete(sessionId);
 
         int updatedCount = sessionRepository.endIfUnchanged(
                 sessionId,

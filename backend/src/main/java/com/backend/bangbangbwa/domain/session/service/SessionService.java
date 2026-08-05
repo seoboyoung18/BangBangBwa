@@ -5,7 +5,6 @@ import com.backend.bangbangbwa.common.exception.ErrorCode;
 import com.backend.bangbangbwa.domain.meeting.entity.Meeting;
 import com.backend.bangbangbwa.domain.meeting.entity.MeetingStatus;
 import com.backend.bangbangbwa.domain.meeting.repository.MeetingRepository;
-import com.backend.bangbangbwa.domain.session.client.InspectionSessionClient;
 import com.backend.bangbangbwa.domain.session.dto.SessionCreateResponse;
 import com.backend.bangbangbwa.domain.session.dto.SessionEndResponse;
 import com.backend.bangbangbwa.domain.session.dto.SessionJoinResponse;
@@ -34,7 +33,6 @@ public class SessionService {
     private final MeetingRepository meetingRepository;
     private final SessionJoinExecutor sessionJoinExecutor;
     private final SessionExpirationService sessionExpirationService;
-    private final InspectionSessionClient inspectionSessionClient;
     private final SignalHandler signalHandler;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -176,13 +174,6 @@ public class SessionService {
         }
 
         LocalDateTime endedAt = LocalDateTime.now();
-
-        /*
-         * AI 서버가 보관 중인 분석 결과를 capture 콜백으로 전송하도록
-         * 요청한 뒤 세션을 종료합니다. 실패 시 결과 유실을 막기 위해
-         * 로컬 세션 종료도 진행하지 않습니다.
-         */
-        inspectionSessionClient.complete(sessionId);
 
         int updatedCount =
                 sessionRepository.endIfUnchanged(
