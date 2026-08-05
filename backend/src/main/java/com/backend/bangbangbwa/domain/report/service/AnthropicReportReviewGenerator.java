@@ -13,28 +13,16 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 
-import javax.imageio.IIOImage;
-import javax.imageio.ImageIO;
-import javax.imageio.ImageWriteParam;
-import javax.imageio.ImageWriter;
-import javax.imageio.stream.ImageOutputStream;
-import java.awt.Color;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
+import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Base64;
-import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
  * GMS를 경유해 Anthropic Claude로 총평을 생성하는 구현체.
  *
- * <p>체크리스트와 하자 분석 결과, 압축된 캡쳐 이미지를 전달하여 임차인에게 도움이 되는
+ * <p>체크리스트와 하자 분석 결과, 캡쳐 이미지(S3 presigned URL)를 전달하여 임차인에게 도움이 되는
  * 한국어 총평을 생성합니다.
  * API 키가 없거나 호출에 실패하면 {@code null}을 반환합니다.
  */
@@ -42,11 +30,9 @@ import java.util.Map;
 @Component
 public class AnthropicReportReviewGenerator implements ReportReviewGenerator {
 
-    private static final int MAX_IMAGES = 1;
-    private static final int MAX_IMAGE_DIMENSION = 960;
-    private static final int MAX_COMPRESSED_IMAGE_BYTES = 256 * 1024;
-    private static final float INITIAL_JPEG_QUALITY = 0.72f;
-    private static final float MIN_JPEG_QUALITY = 0.32f;
+    private static final int MAX_USER_CAPTURES = 10;
+    private static final int MAX_DEFECT_CAPTURES = 10;
+    private static final Duration PRESIGNED_URL_TTL = Duration.ofMinutes(60);
 
     private static final String SYSTEM_PROMPT = """
             너는 부동산 매물 방문 점검 리포트를 작성하는 전문가야.
@@ -94,14 +80,16 @@ public class AnthropicReportReviewGenerator implements ReportReviewGenerator {
         List<Map<String, Object>> userContent =
                 buildUserContent(propertyTitle, checklist, captures);
 
-        Map<String, Object> requestBody = Map.of(
-                "model", model,
-                "max_tokens", maxTokens,
-                "system", SYSTEM_PROMPT,
-                "messages", List.of(
-                        Map.of("role", "user", "content", userContent)
-                )
-        );
+        // GMS 프록시는 요청 앞부분에서 model 필드를 찾는다. Map.of는 필드 순서를
+        // 보장하지 않아 이미지가 커지면 model이 뒤로 밀려 "Model not found"(400)가
+        // 발생할 수 있어, LinkedHashMap으로 model을 항상 맨 앞에 둔다.
+        Map<String, Object> requestBody = new LinkedHashMap<>();
+        requestBody.put("model", model);
+        requestBody.put("max_tokens", maxTokens);
+        requestBody.put("system", SYSTEM_PROMPT);
+        requestBody.put("messages", List.of(
+                Map.of("role", "user", "content", userContent)
+        ));
 
         log.info(
                 "AI 총평 요청 전송: url={}, model=[{}], images={}",
@@ -140,32 +128,27 @@ public class AnthropicReportReviewGenerator implements ReportReviewGenerator {
             List<CaptureResponse> captures
     ) {
         List<Map<String, Object>> content = new ArrayList<>();
-        int imageCount = 0;
 
         if (captures != null) {
+            // 사용자 캡처(하자 없음)와 AI 검출(하자 있음)을 나눠 각각 최대 10장씩,
+            // 총 20장을 넘지 않게 첨부한다. 한쪽이 10장보다 적으면 있는 만큼만 넣는다.
+            List<CaptureResponse> userCaptures = new ArrayList<>();
+            List<CaptureResponse> defectCaptures = new ArrayList<>();
             for (CaptureResponse capture : captures) {
-                if (imageCount >= MAX_IMAGES) {
-                    break;
-                }
                 if (!StringUtils.hasText(capture.getImageUrl())) {
                     continue;
                 }
-
-                CompressedImage image = downloadAndCompress(capture.getImageUrl());
-                if (image == null) {
-                    continue;
+                boolean hasDefect = capture.getDefects() != null
+                        && !capture.getDefects().isEmpty();
+                if (hasDefect) {
+                    defectCaptures.add(capture);
+                } else {
+                    userCaptures.add(capture);
                 }
-
-                content.add(Map.of(
-                        "type", "image",
-                        "source", Map.of(
-                                "type", "base64",
-                                "media_type", "image/jpeg",
-                                "data", Base64.getEncoder().encodeToString(image.bytes())
-                        )
-                ));
-                imageCount++;
             }
+
+            addImageContents(content, userCaptures, MAX_USER_CAPTURES);
+            addImageContents(content, defectCaptures, MAX_DEFECT_CAPTURES);
         }
 
         content.add(Map.of(
@@ -175,91 +158,32 @@ public class AnthropicReportReviewGenerator implements ReportReviewGenerator {
         return content;
     }
 
-    private CompressedImage downloadAndCompress(String imageUrl) {
-        try {
-            StorageService.BinaryContent original = storageService.download(imageUrl);
-            BufferedImage decoded = ImageIO.read(new ByteArrayInputStream(original.bytes()));
-            if (decoded == null) {
-                log.warn("지원하지 않는 이미지라 AI 입력에서 제외합니다. imageUrl={}", imageUrl);
-                return null;
+    /**
+     * 캡처 목록에서 최대 {@code limit}장까지 S3 presigned URL 이미지 블록으로 추가합니다.
+     * base64 인라인 대신 URL을 넘겨 요청 바디를 작게 유지합니다.
+     */
+    private void addImageContents(
+            List<Map<String, Object>> content,
+            List<CaptureResponse> captures,
+            int limit
+    ) {
+        int count = 0;
+        for (CaptureResponse capture : captures) {
+            if (count >= limit) {
+                break;
             }
-
-            BufferedImage resized = resizeAndConvertToRgb(decoded);
-            byte[] compressed = compressJpeg(resized);
-            if (compressed.length > MAX_COMPRESSED_IMAGE_BYTES) {
-                log.warn(
-                        "압축 후에도 이미지가 너무 커 AI 입력에서 제외합니다. imageUrl={}, bytes={}",
-                        imageUrl, compressed.length
-                );
-                return null;
-            }
-
-            log.debug(
-                    "AI 이미지 압축 완료: imageUrl={}, originalBytes={}, compressedBytes={}",
-                    imageUrl, original.bytes().length, compressed.length
+            String presignedUrl = storageService.createPresignedGetUrl(
+                    capture.getImageUrl(),
+                    PRESIGNED_URL_TTL
             );
-            return new CompressedImage(compressed);
-        } catch (Exception exception) {
-            log.warn("이미지 압축에 실패해 AI 입력에서 제외합니다. imageUrl={}", imageUrl, exception);
-            return null;
-        }
-    }
-
-    private BufferedImage resizeAndConvertToRgb(BufferedImage source) {
-        double scale = Math.min(
-                1.0,
-                (double) MAX_IMAGE_DIMENSION / Math.max(source.getWidth(), source.getHeight())
-        );
-        int width = Math.max(1, (int) Math.round(source.getWidth() * scale));
-        int height = Math.max(1, (int) Math.round(source.getHeight() * scale));
-
-        BufferedImage target = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-        Graphics2D graphics = target.createGraphics();
-        try {
-            graphics.setColor(Color.WHITE);
-            graphics.fillRect(0, 0, width, height);
-            graphics.setRenderingHint(
-                    RenderingHints.KEY_INTERPOLATION,
-                    RenderingHints.VALUE_INTERPOLATION_BICUBIC
-            );
-            graphics.drawImage(source, 0, 0, width, height, null);
-        } finally {
-            graphics.dispose();
-        }
-        return target;
-    }
-
-    private byte[] compressJpeg(BufferedImage image) throws IOException {
-        byte[] best = new byte[0];
-        for (float quality = INITIAL_JPEG_QUALITY;
-             quality >= MIN_JPEG_QUALITY;
-             quality -= 0.10f) {
-            best = writeJpeg(image, quality);
-            if (best.length <= MAX_COMPRESSED_IMAGE_BYTES) {
-                return best;
-            }
-        }
-        return best;
-    }
-
-    private byte[] writeJpeg(BufferedImage image, float quality) throws IOException {
-        Iterator<ImageWriter> writers = ImageIO.getImageWritersByFormatName("jpeg");
-        if (!writers.hasNext()) {
-            throw new IOException("JPEG ImageWriter를 찾을 수 없습니다.");
-        }
-
-        ImageWriter writer = writers.next();
-        try (ByteArrayOutputStream output = new ByteArrayOutputStream();
-             ImageOutputStream imageOutput = ImageIO.createImageOutputStream(output)) {
-            writer.setOutput(imageOutput);
-            ImageWriteParam params = writer.getDefaultWriteParam();
-            params.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-            params.setCompressionQuality(quality);
-            writer.write(null, new IIOImage(image, null, null), params);
-            imageOutput.flush();
-            return output.toByteArray();
-        } finally {
-            writer.dispose();
+            content.add(Map.of(
+                    "type", "image",
+                    "source", Map.of(
+                            "type", "url",
+                            "url", presignedUrl
+                    )
+            ));
+            count++;
         }
     }
 
@@ -352,6 +276,4 @@ public class AnthropicReportReviewGenerator implements ReportReviewGenerator {
     private record ContentBlock(String type, String text) {
     }
 
-    private record CompressedImage(byte[] bytes) {
-    }
 }
