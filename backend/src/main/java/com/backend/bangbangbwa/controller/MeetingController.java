@@ -260,7 +260,7 @@ public class MeetingController {
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             @RequestParam(defaultValue = "DESC") Sort.Direction direction,
-            @RequestParam(defaultValue = "false") boolean includeCompleted,
+            @RequestParam(defaultValue = "true") boolean includeCompleted,
             @RequestParam(defaultValue = "false") boolean includeCanceled
     ) {
         Page<MeetingResponse> response =
