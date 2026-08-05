@@ -159,12 +159,18 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
             FROM Meeting m
             WHERE m.deletedAt IS NULL
               AND (
+                    :includeCompleted = true
+                    OR m.status <> :excludedStatus
+                  )
+              AND (
                     m.tenant.id = :userId
                     OR m.agent.id = :userId
                   )
             """)
     Page<Meeting> findAllByParticipantId(
             @Param("userId") Long userId,
+            @Param("includeCompleted") boolean includeCompleted,
+            @Param("excludedStatus") MeetingStatus excludedStatus,
             Pageable pageable
     );
 

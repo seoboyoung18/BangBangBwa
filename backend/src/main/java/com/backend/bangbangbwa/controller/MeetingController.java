@@ -259,11 +259,13 @@ public class MeetingController {
             @AuthenticationPrincipal Jwt jwt,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
-            @RequestParam(defaultValue = "DESC") Sort.Direction direction
+            @RequestParam(defaultValue = "DESC") Sort.Direction direction,
+            @RequestParam(defaultValue = "false") boolean includeCompleted
     ) {
         Page<MeetingResponse> response =
                 meetingService.getMeetings(
                         extractUserId(jwt),
+                        includeCompleted,
                         PageRequest.of(page, size, direction, "createdAt")
                 );
 
@@ -291,6 +293,24 @@ public class MeetingController {
                 ApiResponse.success(
                         "회의 상세 조회가 완료되었습니다.",
                         response
+                )
+        );
+    }
+
+    @DeleteMapping("/meetings/{meetingId}")
+    @Operation(summary = "완료된 회의 삭제", tags = "Meeting - Common")
+    public ResponseEntity<ApiResponse<Void>> deleteCompletedMeeting(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long meetingId
+    ) {
+        meetingService.deleteCompletedMeeting(
+                extractUserId(jwt),
+                meetingId
+        );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "완료된 회의가 삭제되었습니다."
                 )
         );
     }

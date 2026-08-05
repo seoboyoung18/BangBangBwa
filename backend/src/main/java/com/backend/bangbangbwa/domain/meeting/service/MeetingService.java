@@ -35,6 +35,7 @@ public class MeetingService {
     private final PropertyRepository propertyRepository;
     private final ChecklistRepository checklistRepository;
     private final ChecklistItemRepository checklistItemRepository;
+    private final MeetingCleanupService meetingCleanupService;
 
     @Transactional
     public MeetingResponse createMeetings(
@@ -365,6 +366,34 @@ public class MeetingService {
         }
     }
 
+    //완료된 회의 삭제(소프트 삭제 + 연관 데이터 정리)
+    @Transactional
+    public void deleteCompletedMeeting(
+            Long userId,
+            Long meetingId
+    ) {
+        // 락 없이 참여자 권한 + 상태 검증
+        // (cleanupMeeting 이 REQUIRES_NEW 라 비관적 락과 겹치면 데드락 소지가 있어 락을 잡지 않는다)
+        Meeting meeting = meetingRepository
+                .findMeetingDetail(
+                        meetingId,
+                        userId
+                )
+                .orElseThrow(() ->
+                        new CustomException(
+                                ErrorCode.MEETING_NOT_FOUND
+                        )
+                );
+
+        validateStatus(
+                meeting,
+                MeetingStatus.COMPLETED
+        );
+
+        // 스케줄러와 동일한 정리 로직 재사용: 세션/체크리스트 삭제 후 deletedAt 세팅
+        meetingCleanupService.cleanupMeeting(meetingId);
+    }
+
     //매물에 요청된 회의 예약 확인(중개인용)
     public Page<MeetingResponse> getRequestedMeetings(
             Long propertyId,
@@ -424,6 +453,7 @@ public class MeetingService {
 
     public Page<MeetingResponse> getMeetings(
             Long userId,
+            boolean includeCompleted,
             Pageable pageable
     ) {
         getActiveUser(userId);
@@ -431,6 +461,8 @@ public class MeetingService {
         return meetingRepository
                 .findAllByParticipantId(
                         userId,
+                        includeCompleted,
+                        MeetingStatus.COMPLETED,
                         pageable
                 )
                 .map(MeetingResponse::from);
