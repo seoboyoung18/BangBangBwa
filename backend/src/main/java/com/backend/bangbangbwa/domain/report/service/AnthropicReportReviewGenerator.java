@@ -108,14 +108,21 @@ public class AnthropicReportReviewGenerator implements ReportReviewGenerator {
                 baseUrl + "/v1/messages", model, userContent.size() - 1
         );
 
-        AnthropicMessagesResponse response = restClient.post()
-                .uri(baseUrl + "/v1/messages")
-                .header("x-api-key", apiKey)
-                .header("anthropic-version", "2023-06-01")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(requestBody)
-                .retrieve()
-                .body(AnthropicMessagesResponse.class);
+        AnthropicMessagesResponse response;
+        try {
+            response = restClient.post()
+                    .uri(baseUrl + "/v1/messages")
+                    .header("x-api-key", apiKey)
+                    .header("anthropic-version", "2023-06-01")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(requestBody)
+                    .retrieve()
+                    .body(AnthropicMessagesResponse.class);
+        } catch (org.springframework.web.client.RestClientResponseException e) {
+            log.error("Anthropic 호출 실패: status={}, body={}",
+                    e.getStatusCode(), e.getResponseBodyAsString());
+            throw e;
+        }
 
         String content = extractContent(response);
 
