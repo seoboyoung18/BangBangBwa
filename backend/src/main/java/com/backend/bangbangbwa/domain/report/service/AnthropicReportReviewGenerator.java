@@ -42,7 +42,7 @@ import java.util.Map;
 @Component
 public class AnthropicReportReviewGenerator implements ReportReviewGenerator {
 
-    private static final int MAX_IMAGES = 1;
+    private static final int MAX_IMAGES = 3;
     private static final int MAX_IMAGE_DIMENSION = 960;
     private static final int MAX_COMPRESSED_IMAGE_BYTES = 256 * 1024;
     private static final float INITIAL_JPEG_QUALITY = 0.72f;
