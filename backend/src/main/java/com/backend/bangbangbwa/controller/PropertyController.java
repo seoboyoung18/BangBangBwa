@@ -23,6 +23,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
 import java.math.BigDecimal;
@@ -133,7 +134,10 @@ public class PropertyController {
         );
     }
 
-    @PostMapping("/{propertyId:\\d+}/images")
+    @PostMapping(
+            value = "/{propertyId:\\d+}/images",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
     @Operation(summary = "매물 이미지 업로드", description = "중개사가 매물에 이미지를 업로드합니다")
     public ResponseEntity<ApiResponse<List<PropertyImageResponse>>>
     uploadImages(
