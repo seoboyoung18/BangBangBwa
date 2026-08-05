@@ -160,7 +160,11 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
             WHERE m.deletedAt IS NULL
               AND (
                     :includeCompleted = true
-                    OR m.status <> :excludedStatus
+                    OR m.status <> :completedStatus
+                  )
+              AND (
+                    :includeCanceled = true
+                    OR m.status <> :canceledStatus
                   )
               AND (
                     m.tenant.id = :userId
@@ -170,7 +174,9 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
     Page<Meeting> findAllByParticipantId(
             @Param("userId") Long userId,
             @Param("includeCompleted") boolean includeCompleted,
-            @Param("excludedStatus") MeetingStatus excludedStatus,
+            @Param("completedStatus") MeetingStatus completedStatus,
+            @Param("includeCanceled") boolean includeCanceled,
+            @Param("canceledStatus") MeetingStatus canceledStatus,
             Pageable pageable
     );
 

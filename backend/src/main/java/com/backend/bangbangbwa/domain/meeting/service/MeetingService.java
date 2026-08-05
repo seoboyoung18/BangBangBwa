@@ -454,6 +454,7 @@ public class MeetingService {
     public Page<MeetingResponse> getMeetings(
             Long userId,
             boolean includeCompleted,
+            boolean includeCanceled,
             Pageable pageable
     ) {
         getActiveUser(userId);
@@ -463,6 +464,8 @@ public class MeetingService {
                         userId,
                         includeCompleted,
                         MeetingStatus.COMPLETED,
+                        includeCanceled,
+                        MeetingStatus.CANCELED,
                         pageable
                 )
                 .map(MeetingResponse::from);
