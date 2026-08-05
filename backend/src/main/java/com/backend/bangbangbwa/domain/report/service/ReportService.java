@@ -7,6 +7,8 @@ import com.backend.bangbangbwa.domain.property.entity.Property;
 import com.backend.bangbangbwa.domain.property.entity.PropertyImage;
 import com.backend.bangbangbwa.domain.property.repository.PropertyImageRepository;
 import com.backend.bangbangbwa.domain.property.repository.PropertyRepository;
+import com.backend.bangbangbwa.domain.property.storage.StorageService;
+import com.backend.bangbangbwa.domain.report.dto.CaptureResponse;
 import com.backend.bangbangbwa.domain.report.dto.ReportDetailResponse;
 import com.backend.bangbangbwa.domain.report.dto.ReportStatusResponse;
 import com.backend.bangbangbwa.domain.report.dto.ReportSummaryResponse;
@@ -20,8 +22,10 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
@@ -34,12 +38,14 @@ public class ReportService {
 
     private static final DateTimeFormatter FILE_NAME_DATE_FORMATTER =
             DateTimeFormatter.ofPattern("yyyyMMdd");
+    private static final Duration PRESIGNED_URL_TTL = Duration.ofMinutes(60);
 
     private final ReportRepository reportRepository;
     private final SessionRepository sessionRepository;
     private final PropertyRepository propertyRepository;
     private final PropertyImageRepository propertyImageRepository;
     private final ReportContentAssembler reportContentAssembler;
+    private final StorageService storageService;
     private final ReportPdfGenerator reportPdfGenerator;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -101,7 +107,8 @@ public class ReportService {
 
         validateParticipant(report.getMeeting(), currentUserId);
 
-        return reportContentAssembler.assemble(report);
+        ReportDetailResponse detail = reportContentAssembler.assemble(report);
+        return withPresignedCaptureUrls(report, detail);
     }
 
     public Page<ReportSummaryResponse> getMyReports(
@@ -218,6 +225,43 @@ public class ReportService {
                 .orElseThrow(() ->
                         new CustomException(ErrorCode.SESSION_NOT_FOUND)
                 );
+    }
+
+    /**
+     * 상세 조회 응답의 캡쳐 이미지 URL을 presigned URL로 교체합니다. 저장된 원본
+     * S3 키는 비공개 버킷이라 그대로는 접근이 안 되므로 클라이언트가 바로 로드할 수
+     * 있게 서명된 GET URL로 바꿉니다. (리포트 생성/PDF 경로는 원본 키가 필요해
+     * 공유 assemble은 건드리지 않고 이 조회 응답에서만 변환합니다.)
+     */
+    private ReportDetailResponse withPresignedCaptureUrls(
+            Report report,
+            ReportDetailResponse detail
+    ) {
+        List<CaptureResponse> captures = detail.getCaptures();
+        if (captures == null || captures.isEmpty()) {
+            return detail;
+        }
+        List<CaptureResponse> presignedCaptures = captures.stream()
+                .map(this::withPresignedImageUrl)
+                .toList();
+        return ReportDetailResponse.of(
+                report,
+                detail.getChecklist(),
+                presignedCaptures
+        );
+    }
+
+    private CaptureResponse withPresignedImageUrl(CaptureResponse capture) {
+        String imageUrl = capture.getImageUrl();
+        if (!StringUtils.hasText(imageUrl)) {
+            return capture;
+        }
+        return CaptureResponse.builder()
+                .captureId(capture.getCaptureId())
+                .imageUrl(storageService.createPresignedGetUrl(imageUrl, PRESIGNED_URL_TTL))
+                .capturedAt(capture.getCapturedAt())
+                .defects(capture.getDefects())
+                .build();
     }
 
     private Report getReport(Long reportId) {
