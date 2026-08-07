@@ -21,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -51,7 +50,6 @@ public class DocumentService {
         Property property = getOwnedProperty(propertyId, userId);
         DocumentType type = DocumentType.from(documentType);
         validatePdf(file);
-        byte[] pdfBytes = readBytes(file);
 
         StoredFile stored = documentStorage.upload(propertyId, file);
         try {
@@ -62,7 +60,7 @@ public class DocumentService {
                             .fileKey(stored.fileKey())
                             .build()
             );
-            publishAnalysis(document, pdfBytes, property);
+            publishAnalysis(document, property);
             return DocumentResponse.from(document);
         } catch (RuntimeException exception) {
             documentStorage.delete(stored.fileKey());
@@ -80,13 +78,12 @@ public class DocumentService {
         Property property = getOwnedProperty(propertyId, userId);
         Document document = getDocument(documentId, propertyId);
         validatePdf(file);
-        byte[] pdfBytes = readBytes(file);
 
         String oldFileKey = document.getFileKey();
         StoredFile stored = documentStorage.upload(propertyId, file);
         try {
             document.reupload(stored.fileKey());
-            publishAnalysis(document, pdfBytes, property);
+            publishAnalysis(document, property);
         } catch (RuntimeException exception) {
             documentStorage.delete(stored.fileKey());
             throw exception;
@@ -164,14 +161,9 @@ public class DocumentService {
     public record DocumentPdfContent(String fileName, byte[] content) {
     }
 
-    private void publishAnalysis(
-            Document document,
-            byte[] pdfBytes,
-            Property property
-    ) {
+    private void publishAnalysis(Document document, Property property) {
         eventPublisher.publishEvent(new DocumentUploadedEvent(
                 document.getId(),
-                pdfBytes,
                 document.getDocumentType(),
                 resolveAddress(property)
         ));
@@ -221,14 +213,6 @@ public class DocumentService {
         }
         if (!PDF_CONTENT_TYPE.equals(file.getContentType())) {
             throw new CustomException(ErrorCode.UNSUPPORTED_DOCUMENT_FILE_TYPE);
-        }
-    }
-
-    private byte[] readBytes(MultipartFile file) {
-        try {
-            return file.getBytes();
-        } catch (IOException exception) {
-            throw new CustomException(ErrorCode.FILE_UPLOAD_FAILED);
         }
     }
 }
