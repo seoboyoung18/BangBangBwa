@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class DocumentService {
 
-    private static final long MAX_DOCUMENT_SIZE = 5L * 1024 * 1024;
+    private static final long MAX_DOCUMENT_SIZE = 10L * 1024 * 1024;
     private static final String PDF_CONTENT_TYPE = "application/pdf";
 
     private final DocumentRepository documentRepository;
