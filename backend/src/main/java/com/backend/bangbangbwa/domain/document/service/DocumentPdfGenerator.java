@@ -10,6 +10,12 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 서류 AI 분석 결과(위험도·요약·근거)를 HTML로 렌더링한 뒤 PDF 바이트로 변환합니다.
@@ -22,6 +28,20 @@ public class DocumentPdfGenerator {
     private static final String FONT_PATH = "fonts/NanumGothic-Regular.ttf";
     private static final String FONT_FAMILY = "DocumentFont";
 
+    // 문서 브랜딩 이미지 (리포트와 동일한 classpath 자산 재사용)
+    private static final String LOGO_PATH = "images/report-logo.png";
+    private static final String WATERMARK_PATH = "images/report-watermark.png";
+
+    // 마크다운 블록 패턴
+    private static final Pattern MD_HEADING = Pattern.compile("^(#{1,6})\\s+(.*)$");
+    private static final Pattern MD_BULLET = Pattern.compile("^[-*+]\\s+(.*)$");
+    private static final Pattern MD_NUMBERED = Pattern.compile("^\\d+[.)]\\s+(.*)$");
+    private static final Pattern MD_HR = Pattern.compile("^(-{3,}|\\*{3,}|_{3,})$");
+    // 마크다운 인라인 패턴
+    private static final Pattern MD_BOLD_STAR = Pattern.compile("\\*\\*(.+?)\\*\\*");
+    private static final Pattern MD_BOLD_UNDERSCORE = Pattern.compile("__(.+?)__");
+    private static final Pattern MD_CODE = Pattern.compile("`([^`]+?)`");
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public byte[] generate(
@@ -31,7 +51,7 @@ public class DocumentPdfGenerator {
             String summary,
             String resultJson
     ) {
-        String html = buildHtml(documentType, riskLevel, summary, resultJson);
+        String html = buildHtml(documentId, documentType, riskLevel, summary, resultJson);
 
         try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
             PdfRendererBuilder builder = new PdfRendererBuilder();
@@ -71,67 +91,156 @@ public class DocumentPdfGenerator {
     }
 
     private String buildHtml(
+            Long documentId,
             String documentType,
             String riskLevel,
             String summary,
             String resultJson
     ) {
+        String logo = imageDataUri(LOGO_PATH);
+        String watermark = imageDataUri(WATERMARK_PATH);
+
         StringBuilder body = new StringBuilder();
 
-        body.append("<h1>서류 분석 리포트</h1>");
-        body.append("<div class=\"meta\">");
-        body.append(row("서류 종류", escape(documentType)));
-        body.append(row("위험도", riskBadge(riskLevel)));
-        body.append("</div>");
+        // 워터마크 (본문 뒤, 모든 페이지에 반복)
+        if (watermark != null) {
+            body.append("<div id=\"watermark\"><img src=\"")
+                    .append(watermark).append("\"/></div>");
+        }
 
-        body.append("<h2>요약</h2>");
-        body.append("<p>").append(escape(nullToDash(summary))).append("</p>");
+        // 머리글: 좌측 로고 / 우측 문서번호
+        body.append("<table class=\"masthead\"><tr>");
+        body.append("<td class=\"mh-logo\">");
+        if (logo != null) {
+            body.append("<img src=\"").append(logo).append("\"/>");
+        }
+        body.append("</td>");
+        body.append("<td class=\"mh-meta\">");
+        body.append("<div><span class=\"k\">문서번호</span>&#160;&#160;")
+                .append(escape(documentNo(documentId))).append("</div>");
+        body.append("</td></tr></table>");
+        body.append("<div class=\"mh-rule\"></div>");
+
+        // 제목
+        body.append("<div class=\"doc-title\">서류 분석 리포트</div>");
+
+        // 기본 정보 표
+        body.append("<table class=\"info\">");
+        body.append("<tr><th>서류 종류</th><td>")
+                .append(escape(nullToDash(documentType)))
+                .append("</td><th>위험도</th><td>")
+                .append(riskBadge(riskLevel))
+                .append("</td></tr>");
+        body.append("</table>");
+
+        int no = 0;
+
+        // 요약 (마크다운 렌더링)
+        body.append(secHeading(++no, "요약"));
+        if (hasText(summary)) {
+            body.append("<div class=\"summary\">")
+                    .append(renderMarkdown(summary))
+                    .append("</div>");
+        } else {
+            body.append("<p class=\"empty\">요약이 없습니다.</p>");
+        }
 
         JsonNode root = parse(resultJson);
         if (root != null) {
-            appendFindings(body, root);
-            appendRegisterDetails(body, root);
-            appendReasons(body, root);
+            if (isNonEmptyArray(root.get("findings"))) {
+                body.append(secHeading(++no, "조항별 검토"));
+                appendFindings(body, root.get("findings"));
+            }
+            if (hasRegisterFields(root)) {
+                body.append(secHeading(++no, "추출 정보"));
+                appendRegisterDetails(body, root);
+            }
+            if (isNonEmptyArray(root.get("reasons"))) {
+                body.append(secHeading(++no, "판정 근거"));
+                appendStringList(body, root.get("reasons"));
+            }
         }
 
-        body.append("<p class=\"disclaimer\">본 리포트는 AI가 자동 분석한 참고 자료이며, "
+        body.append("<p class=\"disclaimer\">본 리포트는 자동 분석 결과를 정리한 참고 자료이며, "
                 + "법적 효력을 갖지 않습니다. 정확한 권리관계는 원본 서류와 전문가 확인이 필요합니다.</p>");
 
         return """
                 <html>
                 <head>
                 <style>
-                @page { size: A4; margin: 28px; }
-                body { font-family: "%s", sans-serif; font-size: 12px; color: #222; }
-                h1 { font-size: 20px; }
-                h2 { font-size: 15px; border-bottom: 1px solid #ccc; padding-bottom: 4px; margin-top: 20px; }
-                .meta { margin-top: 8px; }
-                .meta .item { margin: 2px 0; }
-                .label { display: inline-block; width: 80px; color: #666; }
-                table { width: 100%%; border-collapse: collapse; margin-top: 8px; }
-                th, td { border: 1px solid #ddd; padding: 6px; text-align: left; vertical-align: top; }
-                th { background: #f5f5f5; }
-                .badge { padding: 1px 8px; border-radius: 4px; color: #fff; font-weight: bold; }
-                .risk-danger { background: #d32f2f; }
-                .risk-caution { background: #f57c00; }
-                .risk-safe { background: #388e3c; }
-                .risk-none { background: #888; }
-                ul { margin: 6px 0; padding-left: 18px; }
-                .disclaimer { margin-top: 24px; font-size: 10px; color: #888; }
+                @page {
+                  size: A4;
+                  margin: 44px 44px 52px 44px;
+                  @bottom-left { content: "방방봐 서류 분석 리포트"; font-family: "%s", sans-serif; font-size: 7.5px; color: #b3b8bf; }
+                  @bottom-right { content: counter(page) " / " counter(pages); font-family: "%s", sans-serif; font-size: 7.5px; color: #b3b8bf; }
+                }
+                body { font-family: "%s", sans-serif; font-size: 11px; color: #1f2328; line-height: 1.55; }
+
+                #watermark { position: fixed; top: 350px; left: 257px; width: 280px; z-index: -1; }
+                #watermark img { width: 280px; }
+
+                .masthead { width: 100%%; border-collapse: collapse; }
+                .mh-logo img { height: 46px; }
+                .mh-meta { text-align: right; vertical-align: middle; font-size: 9px; color: #9aa0a8; line-height: 1.7; }
+                .mh-meta .k { color: #c2c7cd; letter-spacing: 0.3px; }
+                .mh-rule { border-bottom: 1px solid #1f2328; margin-top: 12px; }
+
+                .doc-title { font-size: 19px; font-weight: bold; color: #1f2328; letter-spacing: 1px; margin: 14px 0 12px 0; }
+
+                .info { width: 100%%; border-collapse: collapse; margin: 4px 0 6px 0; }
+                .info th, .info td { border-top: 1px solid #eceef1; border-bottom: 1px solid #eceef1; padding: 6px 10px 6px 0; font-size: 10px; text-align: left; vertical-align: middle; }
+                .info th { width: 66px; color: #9aa0a8; font-weight: normal; }
+                .info td { color: #1f2328; padding-right: 26px; }
+
+                h2.sec { font-size: 11.5px; font-weight: bold; color: #1f2328; letter-spacing: 0.5px; margin: 22px 0 9px 0; padding-bottom: 6px; border-bottom: 1px solid #e3e6ea; }
+                h2.sec .no { color: #c2c7cd; font-weight: normal; margin-right: 8px; }
+                .subh { font-size: 10.5px; font-weight: bold; color: #3a3f46; margin: 12px 0 4px 0; }
+
+                .summary { margin-top: 4px; }
+                .md-h1, .md-h2 { font-size: 11px; font-weight: bold; color: #1f2328; margin: 12px 0 5px 0; }
+                .md-h3 { font-size: 10.5px; font-weight: bold; color: #3a3f46; margin: 10px 0 4px 0; }
+                .md-p { margin: 6px 0; }
+                .md-ul, .md-ol { margin: 6px 0; padding-left: 18px; }
+                .md-ul li, .md-ol li { margin: 3px 0; }
+                .md-quote { margin: 10px 0; padding: 2px 0 2px 12px; border-left: 2px solid #d7dbe0; color: #5b616a; }
+                .md-hr { border: none; border-top: 1px solid #eceef1; margin: 10px 0; }
+                strong { color: #111418; }
+                code { font-family: monospace; background: #f2f3f5; padding: 0 3px; font-size: 9.5px; }
+
+                .meta { margin: 6px 0; }
+                .meta .item { margin: 3px 0; font-size: 10px; }
+                .meta .label { display: inline-block; width: 84px; color: #9aa0a8; }
+
+                .doc-list { margin: 6px 0; padding-left: 18px; }
+                .doc-list li { margin: 3px 0; font-size: 10.5px; }
+
+                table.data { width: 100%%; border-collapse: collapse; margin-top: 8px; font-size: 10px; }
+                table.data th { border-top: 1px solid #1f2328; border-bottom: 1px solid #1f2328; padding: 6px 8px; text-align: left; color: #6b7178; font-weight: bold; letter-spacing: 0.3px; }
+                table.data td { border-bottom: 1px solid #eceef1; padding: 6px 8px; text-align: left; vertical-align: top; color: #1f2328; }
+
+                .badge { font-size: 9px; font-weight: bold; padding: 1px 7px; border: 1px solid; border-radius: 2px; letter-spacing: 0.3px; }
+                .risk-danger { color: #a23b39; border-color: #e2b5b3; background: #faf1f0; }
+                .risk-caution { color: #9a6a1c; border-color: #e6d3ad; background: #faf5ea; }
+                .risk-safe { color: #3a6b4c; border-color: #bcd6c4; background: #f1f7f3; }
+                .risk-none { color: #7b8088; border-color: #dfe2e6; background: #f5f6f8; }
+
+                .empty { color: #aab0b8; font-style: italic; font-size: 10px; }
+                .disclaimer { margin-top: 26px; padding-top: 10px; border-top: 1px solid #eceef1; font-size: 8.5px; color: #a2a8af; line-height: 1.5; }
                 </style>
                 </head>
                 <body>%s</body>
                 </html>
-                """.formatted(FONT_FAMILY, body);
+                """.formatted(FONT_FAMILY, FONT_FAMILY, FONT_FAMILY, body);
     }
 
-    private void appendFindings(StringBuilder body, JsonNode root) {
-        JsonNode findings = root.get("findings");
-        if (findings == null || !findings.isArray() || findings.isEmpty()) {
-            return;
-        }
-        body.append("<h2>조항별 검토</h2>");
-        body.append("<table><tr><th>조항</th><th>문제점</th><th>위험도</th><th>근거</th></tr>");
+    private String secHeading(int no, String title) {
+        return "<h2 class=\"sec\"><span class=\"no\">"
+                + String.format("%02d", no)
+                + "</span>" + escape(title) + "</h2>";
+    }
+
+    private void appendFindings(StringBuilder body, JsonNode findings) {
+        body.append("<table class=\"data\"><tr><th>조항</th><th>문제점</th><th>위험도</th><th>근거</th></tr>");
         for (JsonNode finding : findings) {
             body.append("<tr>")
                     .append("<td>").append(escape(text(finding, "clause"))).append("</td>")
@@ -144,14 +253,6 @@ public class DocumentPdfGenerator {
     }
 
     private void appendRegisterDetails(StringBuilder body, JsonNode root) {
-        boolean hasRegisterFields = root.has("owner")
-                || root.has("mortgages")
-                || root.has("seizures")
-                || root.has("violationBuilding");
-        if (!hasRegisterFields) {
-            return;
-        }
-        body.append("<h2>추출 정보</h2>");
         body.append("<div class=\"meta\">");
         if (root.has("owner")) {
             body.append(row("소유자", escape(text(root, "owner"))));
@@ -171,15 +272,15 @@ public class DocumentPdfGenerator {
         body.append("</div>");
 
         appendMortgages(body, root.get("mortgages"));
-        appendStringList(body, root.get("seizures"), "압류·가압류 등");
+        appendSeizures(body, root.get("seizures"));
     }
 
     private void appendMortgages(StringBuilder body, JsonNode mortgages) {
-        if (mortgages == null || !mortgages.isArray() || mortgages.isEmpty()) {
+        if (!isNonEmptyArray(mortgages)) {
             return;
         }
-        body.append("<h2>근저당권</h2>");
-        body.append("<table><tr><th>채권자</th><th>채권최고액</th><th>설정일</th></tr>");
+        body.append("<div class=\"subh\">근저당권</div>");
+        body.append("<table class=\"data\"><tr><th>채권자</th><th>채권최고액</th><th>설정일</th></tr>");
         for (JsonNode mortgage : mortgages) {
             body.append("<tr>")
                     .append("<td>").append(escape(text(mortgage, "creditor"))).append("</td>")
@@ -190,19 +291,34 @@ public class DocumentPdfGenerator {
         body.append("</table>");
     }
 
-    private void appendReasons(StringBuilder body, JsonNode root) {
-        appendStringList(body, root.get("reasons"), "판정 근거");
-    }
-
-    private void appendStringList(StringBuilder body, JsonNode array, String title) {
-        if (array == null || !array.isArray() || array.isEmpty()) {
+    private void appendSeizures(StringBuilder body, JsonNode seizures) {
+        if (!isNonEmptyArray(seizures)) {
             return;
         }
-        body.append("<h2>").append(escape(title)).append("</h2><ul>");
+        body.append("<div class=\"subh\">압류·가압류 등</div>");
+        appendStringList(body, seizures);
+    }
+
+    private void appendStringList(StringBuilder body, JsonNode array) {
+        if (!isNonEmptyArray(array)) {
+            return;
+        }
+        body.append("<ul class=\"doc-list\">");
         for (JsonNode item : array) {
             body.append("<li>").append(escape(item.asText(""))).append("</li>");
         }
         body.append("</ul>");
+    }
+
+    private boolean hasRegisterFields(JsonNode root) {
+        return root.has("owner")
+                || root.has("mortgages")
+                || root.has("seizures")
+                || root.has("violationBuilding");
+    }
+
+    private boolean isNonEmptyArray(JsonNode node) {
+        return node != null && node.isArray() && !node.isEmpty();
     }
 
     private JsonNode parse(String resultJson) {
@@ -245,8 +361,153 @@ public class DocumentPdfGenerator {
         return node.asBoolean(false) ? "예" : "아니오";
     }
 
+    private String documentNo(Long documentId) {
+        if (documentId == null) {
+            return "BBB-D-______";
+        }
+        return String.format("BBB-D-%06d", documentId);
+    }
+
+    /**
+     * 마크다운 텍스트를 openhtmltopdf 가 렌더링할 수 있는 XHTML 로 변환합니다.
+     * 지원: #~###### 제목, - * + 글머리표, 1. 번호 목록, > 인용, --- 구분선, **굵게**, `코드`.
+     */
+    private String renderMarkdown(String markdown) {
+        if (!hasText(markdown)) {
+            return "";
+        }
+
+        String[] lines = markdown
+                .replace("\r\n", "\n")
+                .replace("\r", "\n")
+                .split("\n", -1);
+
+        StringBuilder out = new StringBuilder();
+        StringBuilder paragraph = new StringBuilder();
+        List<String> quote = new ArrayList<>();
+        boolean inUl = false;
+        boolean inOl = false;
+
+        for (String line : lines) {
+            String trimmed = line.strip();
+
+            if (trimmed.startsWith(">")) {
+                flushParagraph(out, paragraph);
+                if (inUl) { out.append("</ul>"); inUl = false; }
+                if (inOl) { out.append("</ol>"); inOl = false; }
+                quote.add(trimmed.substring(1).strip());
+                continue;
+            }
+            flushQuote(out, quote);
+
+            if (trimmed.isEmpty()) {
+                flushParagraph(out, paragraph);
+                if (inUl) { out.append("</ul>"); inUl = false; }
+                if (inOl) { out.append("</ol>"); inOl = false; }
+                continue;
+            }
+
+            if (MD_HR.matcher(trimmed).matches()) {
+                flushParagraph(out, paragraph);
+                if (inUl) { out.append("</ul>"); inUl = false; }
+                if (inOl) { out.append("</ol>"); inOl = false; }
+                out.append("<hr class=\"md-hr\"/>");
+                continue;
+            }
+
+            Matcher heading = MD_HEADING.matcher(trimmed);
+            if (heading.matches()) {
+                flushParagraph(out, paragraph);
+                if (inUl) { out.append("</ul>"); inUl = false; }
+                if (inOl) { out.append("</ol>"); inOl = false; }
+                int level = heading.group(1).length();
+                String cls = level <= 1 ? "md-h1" : (level == 2 ? "md-h2" : "md-h3");
+                out.append("<div class=\"").append(cls).append("\">")
+                        .append(inlineMarkdown(heading.group(2)))
+                        .append("</div>");
+                continue;
+            }
+
+            Matcher bullet = MD_BULLET.matcher(trimmed);
+            if (bullet.matches()) {
+                flushParagraph(out, paragraph);
+                if (inOl) { out.append("</ol>"); inOl = false; }
+                if (!inUl) { out.append("<ul class=\"md-ul\">"); inUl = true; }
+                out.append("<li>").append(inlineMarkdown(bullet.group(1))).append("</li>");
+                continue;
+            }
+
+            Matcher numbered = MD_NUMBERED.matcher(trimmed);
+            if (numbered.matches()) {
+                flushParagraph(out, paragraph);
+                if (inUl) { out.append("</ul>"); inUl = false; }
+                if (!inOl) { out.append("<ol class=\"md-ol\">"); inOl = true; }
+                out.append("<li>").append(inlineMarkdown(numbered.group(1))).append("</li>");
+                continue;
+            }
+
+            if (inUl) { out.append("</ul>"); inUl = false; }
+            if (inOl) { out.append("</ol>"); inOl = false; }
+            if (paragraph.length() > 0) {
+                paragraph.append(" ");
+            }
+            paragraph.append(inlineMarkdown(trimmed));
+        }
+
+        flushQuote(out, quote);
+        flushParagraph(out, paragraph);
+        if (inUl) { out.append("</ul>"); }
+        if (inOl) { out.append("</ol>"); }
+
+        return out.toString();
+    }
+
+    private void flushParagraph(StringBuilder out, StringBuilder paragraph) {
+        if (paragraph.length() > 0) {
+            out.append("<p class=\"md-p\">").append(paragraph).append("</p>");
+            paragraph.setLength(0);
+        }
+    }
+
+    private void flushQuote(StringBuilder out, List<String> quote) {
+        if (!quote.isEmpty()) {
+            out.append("<blockquote class=\"md-quote\">")
+                    .append(renderMarkdown(String.join("\n", quote)))
+                    .append("</blockquote>");
+            quote.clear();
+        }
+    }
+
+    private String inlineMarkdown(String raw) {
+        String escaped = escape(raw);
+        escaped = MD_BOLD_STAR.matcher(escaped).replaceAll("<strong>$1</strong>");
+        escaped = MD_BOLD_UNDERSCORE.matcher(escaped).replaceAll("<strong>$1</strong>");
+        escaped = MD_CODE.matcher(escaped).replaceAll("<code>$1</code>");
+        return escaped;
+    }
+
+    private String imageDataUri(String path) {
+        ClassPathResource resource = new ClassPathResource(path);
+        if (!resource.exists()) {
+            log.warn("리포트 이미지({})를 찾을 수 없어 생략합니다.", path);
+            return null;
+        }
+        try (InputStream in = resource.getInputStream()) {
+            byte[] bytes = in.readAllBytes();
+            return "data:image/png;base64,"
+                    + Base64.getEncoder().encodeToString(bytes);
+        } catch (Exception exception) {
+            log.warn("리포트 이미지({}) 로딩에 실패했습니다.", path, exception);
+            return null;
+        }
+    }
+
     private String nullToDash(String value) {
         return value == null || value.isBlank() ? "-" : value;
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 
     private String escape(String value) {
