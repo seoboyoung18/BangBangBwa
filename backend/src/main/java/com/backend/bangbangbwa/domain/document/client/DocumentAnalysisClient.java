@@ -9,7 +9,7 @@ import com.backend.bangbangbwa.domain.document.entity.RiskLevel;
 public interface DocumentAnalysisClient {
 
     AnalysisResult analyze(
-            byte[] pdfBytes,
+            String documentUrl,
             DocumentType documentType,
             DocumentContext context
     );

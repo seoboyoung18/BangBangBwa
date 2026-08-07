@@ -6,20 +6,25 @@ import com.backend.bangbangbwa.domain.document.entity.DocumentType;
 import com.backend.bangbangbwa.domain.document.entity.RiskLevel;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
+@Slf4j
 @Service
 public class GmsDocumentAnalysisClient implements DocumentAnalysisClient {
 
     private static final String ANTHROPIC_VERSION = "2023-06-01";
     private static final int MAX_TOKENS = 2000;
+
+    // 실패 로그에 남길 응답 본문 미리보기 최대 길이
+    private static final int LOG_SNIPPET_LENGTH = 500;
 
     private static final String REGISTER_SYSTEM_PROMPT = """
             너는 부동산 권리관계 분석 전문가다. 첨부된 등기부등본 또는 건축물대장을 분석해
@@ -74,13 +79,12 @@ public class GmsDocumentAnalysisClient implements DocumentAnalysisClient {
 
     @Override
     public AnalysisResult analyze(
-            byte[] pdfBytes,
+            String documentUrl,
             DocumentType documentType,
             DocumentContext context
     ) {
-        String base64Pdf = Base64.getEncoder().encodeToString(pdfBytes);
-        String userText = buildUserText(documentType, context);
-
+        // base64 인라인 대신 문서 URL 을 전달해 요청 body 를 작게 유지한다.
+        // (AI 서버가 URL 로 원본 PDF 를 직접 내려받으므로 GMS 요청 크기 제한을 우회)
         Map<String, Object> requestBody = Map.of(
                 "model", model,
                 "max_tokens", MAX_TOKENS,
@@ -91,15 +95,17 @@ public class GmsDocumentAnalysisClient implements DocumentAnalysisClient {
                                 Map.of(
                                         "type", "document",
                                         "source", Map.of(
-                                                "type", "base64",
-                                                "media_type", "application/pdf",
-                                                "data", base64Pdf
+                                                "type", "url",
+                                                "url", documentUrl
                                         )
                                 ),
-                                Map.of("type", "text", "text", userText)
+                                Map.of("type", "text", "text",
+                                        buildUserText(documentType, context))
                         )
                 ))
         );
+
+        log.info("서류 분석 요청: type={}, mode=DOCUMENT_URL", documentType.getValue());
 
         String responseBody;
         try {
@@ -111,7 +117,14 @@ public class GmsDocumentAnalysisClient implements DocumentAnalysisClient {
                     .body(requestBody)
                     .retrieve()
                     .body(String.class);
+        } catch (RestClientResponseException exception) {
+            // GMS/AI 서버가 HTTP 오류 응답을 준 경우 — 상태·본문을 남긴다.
+            log.warn("서류 분석 실패(GMS 응답 오류): status={}, body={}",
+                    exception.getStatusCode(),
+                    snippet(exception.getResponseBodyAsString()));
+            throw new CustomException(ErrorCode.DOCUMENT_ANALYSIS_FAILED);
         } catch (RuntimeException exception) {
+            log.warn("서류 분석 실패(GMS 요청 중 예외, 네트워크/기타)", exception);
             throw new CustomException(ErrorCode.DOCUMENT_ANALYSIS_FAILED);
         }
 
@@ -124,7 +137,7 @@ public class GmsDocumentAnalysisClient implements DocumentAnalysisClient {
                 : "(주소 정보 없음)";
         return "서류 종류: " + documentType.getValue()
                 + "\n매물 등록 주소: " + address
-                + "\n위 서류를 분석하고, JSON 스키마로만 응답하라.";
+                + "\n\n위 서류를 분석하고, JSON 스키마로만 응답하라.";
     }
 
     private AnalysisResult parse(String responseBody) {
@@ -139,6 +152,9 @@ public class GmsDocumentAnalysisClient implements DocumentAnalysisClient {
 
             return new AnalysisResult(riskLevel, summary, json);
         } catch (RuntimeException | com.fasterxml.jackson.core.JsonProcessingException exception) {
+            // GMS 호출은 성공(200)했으나 AI 응답을 JSON 스키마로 해석하지 못한 경우.
+            log.warn("서류 분석 실패(AI 응답 파싱 불가): response={}",
+                    snippet(responseBody), exception);
             throw new CustomException(ErrorCode.DOCUMENT_ANALYSIS_FAILED);
         }
     }
@@ -150,5 +166,15 @@ public class GmsDocumentAnalysisClient implements DocumentAnalysisClient {
             throw new CustomException(ErrorCode.DOCUMENT_ANALYSIS_FAILED);
         }
         return text.substring(start, end + 1);
+    }
+
+    private static String snippet(String text) {
+        if (text == null || text.isBlank()) {
+            return "(없음)";
+        }
+        String cleaned = text.replaceAll("\\s+", " ").strip();
+        return cleaned.length() <= LOG_SNIPPET_LENGTH
+                ? cleaned
+                : cleaned.substring(0, LOG_SNIPPET_LENGTH) + "...(생략)";
     }
 }

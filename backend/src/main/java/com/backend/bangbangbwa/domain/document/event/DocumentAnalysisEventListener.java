@@ -18,7 +18,6 @@ public class DocumentAnalysisEventListener {
     public void onDocumentUploaded(DocumentUploadedEvent event) {
         processor.process(
                 event.documentId(),
-                event.pdfBytes(),
                 event.documentType(),
                 event.address()
         );
