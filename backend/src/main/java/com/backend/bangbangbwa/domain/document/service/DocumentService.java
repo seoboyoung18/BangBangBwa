@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -133,28 +134,58 @@ public class DocumentService {
                 .toList();
     }
 
-    public DocumentPdfContent download(Long propertyId, Long documentId) {
-        Document document = getDocument(documentId, propertyId);
-        if (!document.isCompleted()) {
+    /**
+     * 매물에 등록된 서류 분석 결과를 한 개의 합본 PDF로 만듭니다.
+     * 등기부등본·건축물대장이 모두 분석 완료된 경우에만 제공합니다.
+     */
+    public DocumentPdfContent download(Long propertyId) {
+        validateProperty(propertyId);
+
+        List<Document> documents =
+                documentRepository.findByPropertyIdOrderByCreatedAtAsc(propertyId);
+        if (documents.isEmpty()) {
             throw new CustomException(ErrorCode.DOCUMENT_NOT_READY);
         }
 
-        DocumentAnalysis analysis = documentAnalysisRepository
-                .findByDocumentId(documentId)
-                .orElseThrow(() ->
-                        new CustomException(ErrorCode.DOCUMENT_NOT_READY)
-                );
+        Map<DocumentType, Document> documentByType = documents.stream()
+                .collect(Collectors.toMap(
+                        Document::getDocumentType,
+                        document -> document,
+                        (older, newer) -> newer
+                ));
+        Map<Long, DocumentAnalysis> analysisByDocumentId =
+                documentAnalysisRepository
+                        .findByDocumentIdIn(documents.stream().map(Document::getId).toList())
+                        .stream()
+                        .collect(Collectors.toMap(
+                                analysis -> analysis.getDocument().getId(),
+                                analysis -> analysis
+                        ));
 
-        byte[] pdf = documentPdfGenerator.generate(
-                document.getId(),
-                document.getDocumentType().getValue(),
-                analysis.getRiskLevel().getValue(),
-                analysis.getSummary(),
-                analysis.getResultJson()
-        );
+        // 서류 순서는 DocumentType 선언 순서(등기부등본 → 건축물대장)를 따른다.
+        List<DocumentPdfGenerator.DocumentSection> sections = new ArrayList<>();
+        for (DocumentType type : DocumentType.values()) {
+            Document document = documentByType.get(type);
+            if (document == null || !document.isCompleted()) {
+                throw new CustomException(ErrorCode.DOCUMENT_NOT_READY);
+            }
 
-        String fileName = "서류분석_" + document.getDocumentType().getValue()
-                + "_" + document.getId() + ".pdf";
+            DocumentAnalysis analysis = analysisByDocumentId.get(document.getId());
+            if (analysis == null) {
+                throw new CustomException(ErrorCode.DOCUMENT_NOT_READY);
+            }
+
+            sections.add(new DocumentPdfGenerator.DocumentSection(
+                    type.getValue(),
+                    analysis.getRiskLevel().getValue(),
+                    analysis.getSummary(),
+                    analysis.getResultJson()
+            ));
+        }
+
+        byte[] pdf = documentPdfGenerator.generate(propertyId, sections);
+
+        String fileName = "서류분석_" + propertyId + ".pdf";
         return new DocumentPdfContent(fileName, pdf);
     }
 
