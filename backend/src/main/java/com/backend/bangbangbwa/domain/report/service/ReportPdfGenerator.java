@@ -431,7 +431,7 @@ public class ReportPdfGenerator {
             List<DefectResponse> defects
     ) {
         if (defects == null || defects.isEmpty()) {
-            body.append("<p class=\"empty\">감지된 하자가 없습니다.</p>");
+            body.append("<p class=\"empty\">사용자가 직접 캡쳐한 이미지 입니다.</p>");
             return;
         }
 
