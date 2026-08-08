@@ -118,17 +118,20 @@ public class DocumentController {
         );
     }
 
-    @GetMapping("/{propertyId:\\d+}/documents/{documentId:\\d+}/download")
-    @Operation(summary = "매물 서류 분석 PDF 다운로드", description = "검증 완료된 서류의 AI 분석 결과를 PDF로 다운로드합니다")
-    public ResponseEntity<byte[]> downloadDocument(
+    @GetMapping("/{propertyId:\\d+}/documents/download")
+    @Operation(
+            summary = "매물 서류 분석 PDF 다운로드",
+            description = "등기부등본·건축물대장 분석 결과를 하나의 PDF로 묶어 다운로드합니다. "
+                    + "두 서류가 모두 분석 완료된 경우에만 제공됩니다."
+    )
+    public ResponseEntity<byte[]> downloadDocuments(
             @AuthenticationPrincipal Jwt jwt,
-            @PathVariable Long propertyId,
-            @PathVariable Long documentId
+            @PathVariable Long propertyId
     ) {
         extractUserId(jwt);
 
         DocumentService.DocumentPdfContent pdf =
-                documentService.download(propertyId, documentId);
+                documentService.download(propertyId);
 
         ContentDisposition contentDisposition = ContentDisposition
                 .attachment()

@@ -18,8 +18,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 서류 AI 분석 결과(위험도·요약·근거)를 HTML로 렌더링한 뒤 PDF 바이트로 변환합니다.
- * 업로드된 원본 서류가 아니라, 우리가 분석해 정리한 리포트를 제공합니다.
+ * 매물에 등록된 서류들의 AI 분석 결과(위험도·요약·근거)를 한 편의 HTML로 렌더링한 뒤
+ * PDF 바이트로 변환합니다. 서류마다 챕터를 나눠 하나의 합본 리포트로 제공합니다.
+ * 업로드된 원본 서류가 아니라, 우리가 분석해 정리한 리포트입니다.
  */
 @Slf4j
 @Component
@@ -44,14 +45,19 @@ public class DocumentPdfGenerator {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    public byte[] generate(
-            Long documentId,
+    /**
+     * 합본 리포트의 챕터 하나에 대응하는 서류별 분석 결과.
+     */
+    public record DocumentSection(
             String documentType,
             String riskLevel,
             String summary,
             String resultJson
     ) {
-        String html = buildHtml(documentId, documentType, riskLevel, summary, resultJson);
+    }
+
+    public byte[] generate(Long propertyId, List<DocumentSection> sections) {
+        String html = buildHtml(propertyId, sections);
 
         try (ByteArrayOutputStream outputStream = new ByteArrayOutputStream()) {
             PdfRendererBuilder builder = new PdfRendererBuilder();
@@ -64,8 +70,8 @@ public class DocumentPdfGenerator {
             return outputStream.toByteArray();
         } catch (Exception exception) {
             log.error(
-                    "서류 분석 PDF 생성에 실패했습니다. documentId={}",
-                    documentId,
+                    "서류 분석 PDF 생성에 실패했습니다. propertyId={}",
+                    propertyId,
                     exception
             );
             throw new CustomException(ErrorCode.PDF_GENERATION_FAILED);
@@ -90,13 +96,7 @@ public class DocumentPdfGenerator {
         );
     }
 
-    private String buildHtml(
-            Long documentId,
-            String documentType,
-            String riskLevel,
-            String summary,
-            String resultJson
-    ) {
+    private String buildHtml(Long propertyId, List<DocumentSection> sections) {
         String logo = imageDataUri(LOGO_PATH);
         String watermark = imageDataUri(WATERMARK_PATH);
 
@@ -117,48 +117,16 @@ public class DocumentPdfGenerator {
         body.append("</td>");
         body.append("<td class=\"mh-meta\">");
         body.append("<div><span class=\"k\">문서번호</span>&#160;&#160;")
-                .append(escape(documentNo(documentId))).append("</div>");
+                .append(escape(documentNo(propertyId))).append("</div>");
         body.append("</td></tr></table>");
         body.append("<div class=\"mh-rule\"></div>");
 
         // 제목
         body.append("<div class=\"doc-title\">서류 분석 리포트</div>");
 
-        // 기본 정보 표
-        body.append("<table class=\"info\">");
-        body.append("<tr><th>서류 종류</th><td>")
-                .append(escape(nullToDash(documentType)))
-                .append("</td><th>위험도</th><td>")
-                .append(riskBadge(riskLevel))
-                .append("</td></tr>");
-        body.append("</table>");
-
-        int no = 0;
-
-        // 요약 (마크다운 렌더링)
-        body.append(secHeading(++no, "요약"));
-        if (hasText(summary)) {
-            body.append("<div class=\"summary\">")
-                    .append(renderMarkdown(summary))
-                    .append("</div>");
-        } else {
-            body.append("<p class=\"empty\">요약이 없습니다.</p>");
-        }
-
-        JsonNode root = parse(resultJson);
-        if (root != null) {
-            if (isNonEmptyArray(root.get("findings"))) {
-                body.append(secHeading(++no, "조항별 검토"));
-                appendFindings(body, root.get("findings"));
-            }
-            if (hasRegisterFields(root)) {
-                body.append(secHeading(++no, "추출 정보"));
-                appendRegisterDetails(body, root);
-            }
-            if (isNonEmptyArray(root.get("reasons"))) {
-                body.append(secHeading(++no, "판정 근거"));
-                appendStringList(body, root.get("reasons"));
-            }
+        // 서류별 본문 (두 번째 서류부터는 새 페이지에서 시작)
+        for (int index = 0; index < sections.size(); index++) {
+            appendDocumentBody(body, sections.get(index), index > 0);
         }
 
         body.append("<p class=\"disclaimer\">본 리포트는 자동 분석 결과를 정리한 참고 자료이며, "
@@ -191,6 +159,8 @@ public class DocumentPdfGenerator {
                 .info th, .info td { border-top: 1px solid #eceef1; border-bottom: 1px solid #eceef1; padding: 6px 10px 6px 0; font-size: 10px; text-align: left; vertical-align: middle; }
                 .info th { width: 66px; color: #9aa0a8; font-weight: normal; }
                 .info td { color: #1f2328; padding-right: 26px; }
+                /* 합본 리포트에서 두 번째 서류부터 새 페이지에서 시작 */
+                .page-break { page-break-before: always; }
 
                 h2.sec { font-size: 11.5px; font-weight: bold; color: #1f2328; letter-spacing: 0.5px; margin: 22px 0 9px 0; padding-bottom: 6px; border-bottom: 1px solid #e3e6ea; }
                 h2.sec .no { color: #c2c7cd; font-weight: normal; margin-right: 8px; }
@@ -231,6 +201,55 @@ public class DocumentPdfGenerator {
                 <body>%s</body>
                 </html>
                 """.formatted(FONT_FAMILY, FONT_FAMILY, FONT_FAMILY, body);
+    }
+
+    /**
+     * 서류 한 건의 본문(기본 정보 표 + 요약/조항별 검토/추출 정보/판정 근거)을 붙입니다.
+     * 섹션 번호는 서류마다 01부터 다시 시작합니다.
+     */
+    private void appendDocumentBody(
+            StringBuilder body,
+            DocumentSection section,
+            boolean pageBreak
+    ) {
+        // 기본 정보 표
+        body.append("<table class=\"info")
+                .append(pageBreak ? " page-break" : "")
+                .append("\">");
+        body.append("<tr><th>서류 종류</th><td>")
+                .append(escape(nullToDash(section.documentType())))
+                .append("</td><th>위험도</th><td>")
+                .append(riskBadge(section.riskLevel()))
+                .append("</td></tr>");
+        body.append("</table>");
+
+        int no = 0;
+
+        // 요약 (마크다운 렌더링)
+        body.append(secHeading(++no, "요약"));
+        if (hasText(section.summary())) {
+            body.append("<div class=\"summary\">")
+                    .append(renderMarkdown(section.summary()))
+                    .append("</div>");
+        } else {
+            body.append("<p class=\"empty\">요약이 없습니다.</p>");
+        }
+
+        JsonNode root = parse(section.resultJson());
+        if (root != null) {
+            if (isNonEmptyArray(root.get("findings"))) {
+                body.append(secHeading(++no, "조항별 검토"));
+                appendFindings(body, root.get("findings"));
+            }
+            if (hasRegisterFields(root)) {
+                body.append(secHeading(++no, "추출 정보"));
+                appendRegisterDetails(body, root);
+            }
+            if (isNonEmptyArray(root.get("reasons"))) {
+                body.append(secHeading(++no, "판정 근거"));
+                appendStringList(body, root.get("reasons"));
+            }
+        }
     }
 
     private String secHeading(int no, String title) {
@@ -361,11 +380,11 @@ public class DocumentPdfGenerator {
         return node.asBoolean(false) ? "예" : "아니오";
     }
 
-    private String documentNo(Long documentId) {
-        if (documentId == null) {
+    private String documentNo(Long propertyId) {
+        if (propertyId == null) {
             return "BBB-D-______";
         }
-        return String.format("BBB-D-%06d", documentId);
+        return String.format("BBB-D-%06d", propertyId);
     }
 
     /**
