@@ -63,19 +63,22 @@
 
 Vite는 **빌드 시점**에 `VITE_*` 값을 번들에 인라인한다. 따라서 `.env`는 `.dockerignore`에서 의도적으로 제외되어 있지 않으며(빌드 컨텍스트에 포함되어야 함), 값 변경 시 **재빌드가 필요**하다. `VITE_*` 값은 전부 클라이언트에 노출된다고 간주할 것.
 
-| 변수 | 용도 | 현재 값(개발 기준) |
+> 🔐 아래 표의 값은 **형식만 보여주는 플레이스홀더**다. 실제 키는 저장소에 두지 않고
+> 각 콘솔에서 발급받아 `frontend/.env`에 채워 넣는다 (`.env.example` 참고).
+
+| 변수 | 용도 | 값 형식 |
 | --- | --- | --- |
-| `VITE_API_BASE_URL` | 백엔드 API 주소 | `http://i15a504.p.ssafy.io:8081/` |
-| `VITE_KAKAO_KEY` | Kakao Developers JavaScript 키 (지도) | `9ec2bd99e0e833e11645a517081209cd` |
-| `VITE_KAKAO_CLIENT_ID` | 카카오 OAuth REST API 키 | `8647505cf8a1ab8b1548033183f46de5` |
+| `VITE_API_BASE_URL` | 백엔드 API 주소 | `http://<배포 도메인>:8081/` |
+| `VITE_KAKAO_KEY` | Kakao Developers JavaScript 키 (지도) | `<Kakao 앱 키 > JavaScript 키>` (32자 hex) |
+| `VITE_KAKAO_CLIENT_ID` | 카카오 OAuth REST API 키 | `<Kakao 앱 키 > REST API 키>` (32자 hex) |
 | `VITE_KAKAO_AUTH_REDIRECT_URI` | 카카오 OAuth 콜백 | `http://localhost:5173/oauth/callback/kakao` |
-| `VITE_GOOGLE_CLIENT_ID` | 구글 OAuth 클라이언트 ID | `822005504578-…apps.googleusercontent.com` |
-| `VITE_GOOGLE_CLIENT_SECRET` | 구글 OAuth 클라이언트 시크릿 | `GOCSPX-…` (프론트 노출 값 — 교체·서버 이관 권장) |
+| `VITE_GOOGLE_CLIENT_ID` | 구글 OAuth 클라이언트 ID | `<숫자>-<문자열>.apps.googleusercontent.com` |
+| `VITE_GOOGLE_CLIENT_SECRET` | 구글 OAuth 클라이언트 시크릿 | `GOCSPX-<문자열>` (프론트 노출 값 — 교체·서버 이관 권장) |
 | `VITE_GOOGLE_AUTH_REDIRECT_URI` | 구글 OAuth 콜백 | `http://localhost:5173/oauth/callback/google` |
-| `VITE_AI_BASE_URL` | AI 분석 서버(RunPod) 주소 | `https://xwn46julgtjwjn-8000.proxy.runpod.net` |
-| `VITE_TURN_URLS` | TURN 서버 URI 목록(콤마 구분) | `turn:i15a504.p.ssafy.io:3478?transport=udp,…?transport=tcp` |
-| `VITE_TURN_USERNAME` | TURN 계정 | `bangbangbwa` |
-| `VITE_TURN_CREDENTIAL` | TURN 비밀번호 | `turnserver.conf`의 `user=` 값과 동일해야 함 |
+| `VITE_AI_BASE_URL` | AI 분석 서버(RunPod) 주소 | `https://<pod-id>-8000.proxy.runpod.net` |
+| `VITE_TURN_URLS` | TURN 서버 URI 목록(콤마 구분) | `turn:<도메인>:3478?transport=udp,…?transport=tcp` |
+| `VITE_TURN_USERNAME` | TURN 계정 | `turnserver.conf`의 `user=` 앞부분과 동일 |
+| `VITE_TURN_CREDENTIAL` | TURN 비밀번호 | `turnserver.conf`의 `user=` 뒷부분과 동일 (`openssl rand -hex 16`) |
 
 - `.env`는 git에 커밋되지 않는다 (`.gitignore`: `.env`, `.env.*`, `!.env.example`). **팀원·서버에 별도 채널로 공유**해야 한다.
 - 프론트 빌드 명령: `pnpm build` = `tsc -b && vite build` (검증: `pnpm lint`).
